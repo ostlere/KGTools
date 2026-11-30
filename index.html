@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parts Department Tools</title>
+<style>
+  :root{--bg:#EBEFF2;--panel:#fff;--ink:#182430;--soft:#5B6672;--line:#DCE3E8;--blue:#0B3D74;--deep:#062240;}
+  @media (prefers-color-scheme: dark){:root{--bg:#0d1b2e;--panel:#132338;--ink:#EAF1F8;--soft:#93b8d4;--line:#23415f;--blue:#5BA3D0;--deep:#062240;}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;}
+  header{background:linear-gradient(135deg,#062240,#0B3D74 70%,#2E75B6);color:#fff;padding:28px 16px;}
+  header .in,main{max-width:880px;margin:0 auto;}
+  header h1{font-size:24px;font-weight:700;}
+  header p{color:#BFD3E6;font-size:14px;margin-top:4px;}
+  main{padding:24px 16px 48px;display:grid;gap:14px;}
+  a.card{display:block;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:8px;padding:18px 20px;text-decoration:none;color:inherit;transition:transform .12s,box-shadow .12s;}
+  a.card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.12);}
+  a.card h2{font-size:18px;color:var(--blue);}
+  a.card p{font-size:14px;color:var(--soft);margin-top:6px;line-height:1.5;}
+  footer{text-align:center;color:var(--soft);font-size:12px;padding-bottom:24px;}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>Parts Department Tools</h1>
+  <p>Browser tools I built for warehouse inventory work at Ken Garff Ford American Fork</p>
+</div></header>
+<main>
+  <a class="card" href="bin-run-checklist/">
+    <h2>Bin Run Checklist</h2>
+    <p>Load the Tekion full-inventory download, build a bin run (for example bins 210–231), and check parts off shelf by shelf. Works with a scanner, tracks extras, exports CSV and printable sheets.</p>
+  </a>
+  <a class="card" href="base-number-locator/">
+    <h2>Base Number Locator</h2>
+    <p>Full-warehouse check by Ford base number. Finds every bin a part family lives in, flags parts that are out of place for their shelf, and lists scattered bases.</p>
+  </a>
+  <a class="card" href="bin-audit-worksheet/">
+    <h2>Bin Audit Worksheet</h2>
+    <p>Kanban board for warehouse bin counts: move each bin section from ready to in progress to completed, with who's working it and when.</p>
+  </a>
+</main>
+<footer>Each tool runs entirely in your browser. Files you load never leave your computer.</footer>
+</body>
+</html>

@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Base Number Locator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#1F4E79;--blue:#2E75B6;--green:#375623;--lt-green:#C6EFCE;--dk-green:#70AD47;
+    --red:#C00000;--lt-red:#FFD7D7;--orange:#FFE0B2;--orange-d:#FFCC80;--orange-t:#E65100;
+    --yellow:#FFFDE7;--yellow2:#FFF9C4;--summary:#EAF4FB;--row-a:#F2F9F2;--border:#BFBFBF;--text:#1a1a1a;
+    --panel:#132338;--bg:#0d1b2e;--dim:#93b8d4;--dimmer:#6a8fa8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  .app-header{background:linear-gradient(135deg,#0d1b2e 0%,#1F4E79 60%,#2E75B6 100%);padding:24px 40px 20px;display:flex;align-items:center;gap:18px;border-bottom:2px solid #2E75B6;}
+  .app-header .logo{width:44px;height:44px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+  .app-header h1{font-size:22px;font-weight:700;color:#fff;letter-spacing:.5px;}
+  .app-header p{font-size:13px;color:var(--dim);margin-top:2px;}
+  .app-header .file-pill{margin-left:auto;background:#0d1b2e;border:1px solid #2E75B6;border-radius:20px;color:var(--dim);font-size:12px;padding:6px 14px;display:none;cursor:pointer;}
+  .app-header .file-pill:hover{color:#fff;}
+
+  .upload-wrapper{padding:32px 40px;display:flex;flex-direction:column;align-items:center;gap:18px;}
+  .upload-zone{width:100%;max-width:720px;background:var(--panel);border:2px dashed #2E75B6;border-radius:14px;padding:44px 32px;text-align:center;cursor:pointer;transition:all .2s;}
+  .upload-zone:hover,.upload-zone.drag-over{background:#1a2e45;border-color:#5BA3D0;transform:translateY(-2px);box-shadow:0 8px 32px rgba(46,117,182,.25);}
+  .upload-zone .icon{font-size:48px;margin-bottom:12px;}
+  .upload-zone h2{color:#fff;font-size:18px;margin-bottom:8px;}
+  .upload-zone p{color:var(--dimmer);font-size:14px;line-height:1.5;}
+  .upload-zone input{display:none;}
+  .upload-wrapper.compact{padding:16px 40px 0;}
+  .upload-wrapper.compact .upload-zone{display:none;}
+
+  #status{width:100%;max-width:1100px;background:var(--panel);border-radius:8px;padding:10px 16px;color:var(--dim);font-size:13px;display:none;}
+  #status.visible{display:block;}
+  #status.err{color:#ff9b9b;}
+
+  #app{padding:18px 40px 60px;display:none;}
+  #app.visible{display:block;}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .stat{background:var(--panel);border-radius:10px;padding:10px 16px;min-width:110px;}
+  .stat .v{color:#fff;font-size:20px;font-weight:700;}
+  .stat .l{color:var(--dimmer);font-size:11px;text-transform:uppercase;letter-spacing:.4px;margin-top:2px;}
+  .stat.warn .v{color:#FFB74D;}
+  .stat.bad .v{color:#ff8a80;}
+  .stat.good .v{color:#9ccc65;}
+
+  .toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+  .tab{border:1px solid #2E75B6;background:transparent;color:var(--dim);border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;transition:all .15s;}
+  .tab.active,.tab:hover{background:#1F4E79;color:#fff;}
+  .tab .badge{display:inline-block;background:#0d1b2e;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:6px;color:#fff;}
+  .tab .badge.hot{background:#C00000;}
+  .tab[hidden]{display:none;}
+  .toolbar .right{margin-left:auto;display:flex;gap:8px;}
+  .so-toggle{border:2px solid #70AD47;background:#1e3a1e;color:#c6efce;border-radius:20px;padding:7px 16px;font-size:13px;cursor:pointer;transition:all .15s;}
+  .so-toggle b{color:#9ccc65;}
+  .so-toggle.off{border-color:#6b7280;background:#1f2937;color:#9ca3af;}
+  .so-toggle.off b{color:#ff8a80;}
+  .so-toggle span{font-size:11px;opacity:.8;}
+  .btn-export{background:var(--green);color:#fff;border:none;border-radius:8px;padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;}
+  .btn-export:hover{background:#4a7a30;}
+  .btn-ghost{background:#374151;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;cursor:pointer;}
+  .btn-ghost:hover{background:#4b5563;}
+
+  .search-box{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
+  .search-box input{flex:1;background:#0d1b2e;border:2px solid #2E75B6;border-radius:8px;color:#fff;padding:12px 16px;font-size:20px;font-family:Consolas,'Courier New',monospace;letter-spacing:1px;}
+  .search-box input:focus{outline:none;border-color:#5BA3D0;}
+  .search-hint{color:var(--dimmer);font-size:12px;line-height:1.5;max-width:330px;}
+  .search-hint b{color:var(--dim);}
+  .filter-in{background:#0d1b2e;border:1px solid #2E75B6;border-radius:6px;color:#fff;padding:7px 12px;font-size:13px;min-width:220px;}
+  .sel{background:#0d1b2e;border:1px solid #2E75B6;border-radius:6px;color:#fff;padding:7px 10px;font-size:13px;}
+
+  .report-container{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 32px rgba(0,0,0,.4);margin-bottom:16px;}
+  .report-title{background:var(--navy);color:#fff;padding:12px 18px;font-size:14px;font-weight:700;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;}
+  .report-title.ok{background:#1a5c1a;}
+  .report-title .sub{font-weight:400;font-size:12px;color:#cfe2f3;}
+  .report-legend{background:#f8f9fa;padding:9px 18px;font-size:12px;color:#555;border-bottom:1px solid #e0e0e0;line-height:1.6;}
+  .report-summary{background:var(--summary);padding:10px 18px;font-size:13px;color:var(--navy);border-bottom:1px solid #ccc;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+  .chip{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--blue);background:#fff;color:var(--navy);font-family:Consolas,'Courier New',monospace;}
+  .chip:hover{background:var(--navy);color:#fff;}
+  .chip.cur{background:var(--navy);color:#fff;}
+  .flag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:11px;font-weight:700;margin-right:4px;white-space:nowrap;}
+  .flag.oop{background:var(--lt-red);color:var(--red);}
+  .flag.off{background:var(--orange);color:var(--orange-t);}
+  .flag.sc{background:#E3F2FD;color:#0D47A1;}
+  .flag.nf{background:#eee;color:#555;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th{background:var(--lt-green);color:var(--navy);padding:6px 10px;font-size:11px;text-align:center;border:1px solid var(--border);white-space:nowrap;}
+  td{padding:5px 10px;border:1px solid #e0e0e0;vertical-align:middle;}
+  tbody tr:nth-child(even) td{background:var(--row-a);}
+  td.mono,.mono{font-family:Consolas,'Courier New',monospace;}
+  td.c{text-align:center;}
+  td.r{text-align:right;}
+  tr.oop td{background:var(--lt-red)!important;color:var(--red);}
+  tr.oop td.note{font-weight:700;}
+  tr.short td.var{color:var(--red);font-weight:700;}
+  tr.over td.var{color:#2e7d32;font-weight:700;}
+  td.var.neg{color:var(--red);font-weight:700;}
+  td.var.pos{color:#2e7d32;font-weight:700;}
+  tr.done td{background:var(--yellow)!important;color:#5D4037!important;text-decoration:line-through;text-decoration-color:#bca;}
+  td.audit{background:var(--yellow2)!important;text-align:center;font-size:15px;color:#5D4037;cursor:pointer;user-select:none;text-decoration:none!important;}
+  td.note{font-size:11px;}
+  .lnk{color:var(--blue);cursor:pointer;text-decoration:underline;font-family:Consolas,'Courier New',monospace;font-weight:700;}
+  .empty{padding:40px;text-align:center;color:#888;font-size:14px;background:#fff;border-radius:12px;}
+  .more{padding:12px;text-align:center;background:#f8f9fa;}
+  .more button{background:var(--navy);color:#fff;border:none;border-radius:6px;padding:8px 18px;cursor:pointer;font-size:13px;}
+  .similar{background:var(--panel);border-radius:12px;padding:12px 16px;color:var(--dim);font-size:13px;margin-bottom:14px;line-height:2;}
+  .similar .chip{margin-right:4px;}
+  .modal{position:fixed;inset:0;background:rgba(5,12,22,.75);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px;}
+  .modal[hidden]{display:none;}
+  .modal-box{background:#132338;border:1px solid #2E75B6;border-radius:14px;padding:22px 24px;width:100%;max-width:560px;color:#dce9f5;box-shadow:0 12px 48px rgba(0,0,0,.6);}
+  .modal-box h2{font-size:18px;color:#fff;margin-bottom:14px;}
+  .modal-box .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #23415f;border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:14px;}
+  .modal-box .opt:hover{border-color:#2E75B6;}
+  .modal-box .opt input{margin-top:3px;accent-color:#2E75B6;}
+  .modal-box small{color:#93b8d4;font-size:12px;}
+  .modal-box .range{display:block;margin-top:8px;font-size:13px;}
+  .modal-box select{background:#0d1b2e;border:1px solid #2E75B6;border-radius:6px;color:#fff;padding:4px 8px;font-size:13px;}
+  .modal-box .chk2{display:flex;gap:8px;align-items:center;font-size:13px;color:#93b8d4;margin:12px 2px 4px;cursor:pointer;}
+  .modal-box .chk2 input{accent-color:#2E75B6;width:15px;height:15px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+  #pMsg{font-size:12px;color:#ff9b9b;margin-top:8px;min-height:14px;}
+  #pNote{font-size:12px;color:#FFB74D;margin-top:10px;line-height:1.5;display:none;}
+  #printArea{display:none;}
+  @media print{
+    @page{size:letter;margin:.45in;}
+    body{background:#fff!important;}
+    body>*:not(#printArea){display:none!important;}
+    #printArea{display:block!important;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    #printArea .ph{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1F4E79;padding-bottom:6px;margin-bottom:8px;}
+    #printArea .ph h1{font-size:16pt;color:#1F4E79;margin:0;}
+    #printArea .ph .t{font-size:10pt;color:#333;margin-top:2px;}
+    #printArea .ph .m{font-size:8pt;color:#666;text-align:right;line-height:1.4;}
+    #printArea .sub{font-size:8pt;color:#666;margin:0 0 6px;}
+    #printArea table{width:100%;border-collapse:collapse;font-size:8.5pt;}
+    #printArea thead{display:table-header-group;}
+    #printArea th{background:#C6EFCE;color:#1F4E79;border:1px solid #999;padding:3px 5px;font-size:8pt;}
+    #printArea td{border:1px solid #bbb;padding:3px 5px;vertical-align:middle;}
+    #printArea tr{page-break-inside:avoid;break-inside:avoid;}
+    #printArea td.mono{font-family:'Courier New',monospace;}
+    #printArea td.b{font-weight:700;}
+    #printArea td.c{text-align:center;}
+    #printArea td.box{width:16px;text-align:center;}
+    #printArea td.box span{display:inline-block;width:10px;height:10px;border:1.2px solid #555;}
+    #printArea td.found{width:46px;}
+    #printArea tr.band td{background:#1F4E79;color:#fff;font-weight:700;font-size:8.5pt;}
+    #printArea tr.oop td{background:#FFD7D7;color:#C00000;font-weight:700;}
+    #printArea .pf{margin-top:14px;font-size:9pt;color:#444;}
+  }
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1F4E79;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;display:none;box-shadow:0 4px 16px rgba(0,0,0,.4);z-index:10;}
+  @media (max-width:700px){.app-header,.upload-wrapper,#app{padding-left:14px;padding-right:14px;}.search-hint{display:none;}}
+</style>
+</head>
+<body>
+<div class="app-header">
+  <div class="logo">🔎</div>
+  <div>
+    <h1>Base Number Locator</h1>
+    <p>Full-inventory check by Ford base number — find every bin a part family lives in and what's out of place</p>
+  </div>
+  <div class="file-pill" id="filePill" title="Load a different file">📄 <span id="fileName"></span> · change</div>
+</div>
+
+<div class="upload-wrapper" id="uploadWrap">
+  <div class="upload-zone" id="dropZone">
+    <div class="icon">📂</div>
+    <h2>Drop your full Bin Report or inventory count here</h2>
+    <p>.xlsx / .xls / .csv exported from Tekion — the whole warehouse, not one section.<br>
+       Bin, Part Number and On Hand are picked up automatically — just drop and search.</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="app">
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <button class="tab active" data-tab="lookup">🔎 Base Lookup</button>
+    <button class="tab" data-tab="oop">📍 Out of Place <span class="badge" id="bOop">0</span></button>
+    <button class="tab" data-tab="scatter">🧩 Scattered Bases <span class="badge" id="bSc">0</span></button>
+    <button class="tab" data-tab="bases">📋 All Bases <span class="badge" id="bAll">0</span></button>
+    <div class="right">
+      <button class="so-toggle on" id="btnSO" title="Special-order / no-location bins: SO, NLW, NLD, WSOP, SOP">SO Parts: <b>ON</b> <span id="soCount"></span></button>
+      <button class="btn-ghost" id="btnPrint">🖨 Print Sheet</button>
+      <button class="btn-ghost" id="btnCopy">📋 Copy CSV</button>
+      <button class="btn-export" id="btnExport">⬇ Export CSV</button>
+    </div>
+  </div>
+  <div id="view"></div>
+</div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<div id="printModal" class="modal" hidden>
+  <div class="modal-box">
+    <h2>🖨 Print Parts Analysis Sheet</h2>
+    <label class="opt"><input type="radio" name="pscope" value="view" checked> <span><b>What's on screen now</b><br><small id="pViewDesc"></small></span></label>
+    <label class="opt"><input type="radio" name="pscope" value="sections"> <span><b>Bin-by-bin sheet for sections</b><br><small>Every bin in shelf order, parts in Ford sort order, out-of-place parts shaded</small>
+      <span class="range">From <select id="pFrom"></select> to <select id="pTo"></select> <small id="pRangeCount"></small></span></span></label>
+    <label class="opt"><input type="radio" name="pscope" value="oop"> <span><b>Out-of-place pick list</b><br><small>Every flagged part with where it likely belongs</small></span></label>
+    <label class="chk2"><input type="checkbox" id="pBoxes" checked> Add ☐ and a blank "Found" column to write in</label>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="pCancel">Cancel</button>
+      <button class="btn-export" id="pGo">🖨 Print</button>
+    </div>
+    <div id="pNote"></div>
+    <div id="pMsg"></div>
+  </div>
+</div>
+
+<script>
+// ═════════════════════════════════════════════════════════════════════════
+//  Ford part-number logic — ported from BinReportAnalyzer (same sort rules),
+//  with the uppercase fix from the PartsInventory shared module.
+// ═════════════════════════════════════════════════════════════════════════
+function normalizePart(part){
+  const tokens=String(part).toUpperCase().replace(/-/g,' ').trim().split(/\s+/).filter(Boolean);
+  if(!tokens.length)return '';
+  if(tokens.length===1){
+    const t=tokens[0];
+    // Smashed Ford PN (1C3Z28632A23BA) → split after the 4-char Z prefix for display
+    if(t.length>4&&t[3]==='Z')return t.slice(0,4)+' '+t.slice(4);
+    return t;
+  }
+  return tokens[0]+' '+tokens.slice(1).join('');
+}
+function parsePart(part){
+  let p=String(part).toUpperCase().replace(/-/g,' ').trim();
+  let tokens=p.split(/\s+/),prefix,rest;
+  if(tokens.length>=2){prefix=tokens[0];rest=tokens.slice(1).join('');}
+  else{
+    const raw=tokens[0]||p;
+    if(raw.length>4&&raw[3]==='Z'){prefix=raw.slice(0,4);rest=raw.slice(4);}
+    else{const m=raw.match(/^([A-Z]{1,3}[0-9]{1,2}[A-Z]{1,2})(.+)$/);if(m){prefix=m[1];rest=m[2];}else{return{prefix:raw,base:'',suffix:''};}}
+  }
+  const sm=rest.match(/([A-Z]+)$/);
+  return{prefix:prefix.trim(),base:sm?rest.slice(0,sm.index).trim():rest.trim(),suffix:sm?sm[1].trim():''};
+}
+function suffixRank(s){
+  s=String(s).toUpperCase().trim().replace(/(CP|PTM)$/,'');
+  if(!s)return 0;let v=0;for(const c of s)v=v*26+(c.charCodeAt(0)-64);return v;
+}
+function baseDigits(b){const d=String(b).replace(/[A-Za-z]/g,'');return d?parseInt(d,10):0;}
+function charKey(s,lw=false){return[...String(s).toUpperCase()].map(c=>/\d/.test(c)?[lw?1:0,parseInt(c,10)]:[lw?0:1,c.charCodeAt(0)]);}
+function cmpArr(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){const ai=a[i]||[0,0],bi=b[i]||[0,0];if(ai[0]!==bi[0])return ai[0]-bi[0];if(ai[1]<bi[1])return-1;if(ai[1]>bi[1])return 1;}return 0;}
+function cmpPN(a,b){
+  const pa=parsePart(a),pb=parsePart(b);
+  const d=baseDigits(pa.base)-baseDigits(pb.base);if(d!==0)return d;
+  const pc=cmpArr(charKey(pa.prefix,true),charKey(pb.prefix,true));if(pc!==0)return pc;
+  const sd=suffixRank(pa.suffix)-suffixRank(pb.suffix);if(sd!==0)return sd;
+  if(pa.suffix<pb.suffix)return-1;if(pa.suffix>pb.suffix)return 1;return 0;
+}
+const isFordPrefix=p=>/^[A-Z0-9]{3}Z$/.test(p);
+
+// ── Bin ordering: numeric section, then sub-bin letters ──────────────────
+function binParts(b){const m=String(b).match(/^(\d+)([A-Z]*)(.*)$/);return m?{sec:m[1],num:parseInt(m[1],10),letters:m[2],rest:m[3]}:null;}
+function binCmp(a,b){
+  const pa=binParts(a),pb=binParts(b);
+  if(pa&&pb){if(pa.num!==pb.num)return pa.num-pb.num;if(pa.letters!==pb.letters)return pa.letters<pb.letters?-1:1;return pa.rest<pb.rest?-1:pa.rest>pb.rest?1:0;}
+  if(pa)return-1;if(pb)return 1;return a<b?-1:a>b?1:0;
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+//  State
+// ═════════════════════════════════════════════════════════════════════════
+const S={
+  file:'',sheet:'',aoa:[],hdr:0,map:{},colNames:{},
+  allRows:null,showSO:true,rows:[],bins:[],binMap:new Map(),groups:new Map(),groupList:[],
+  hasOnHand:false,
+  oopRows:[],scatterGroups:[],
+  tab:'lookup',query:'',lookupGroups:[],lookupBin:null,
+  basesFilter:'',basesSort:'base',basesLimit:200,oopSection:'',done:new Set()
+};
+try{const d=JSON.parse(localStorage.getItem('bnl_done')||'[]');S.done=new Set(d);}catch(e){}
+function saveDone(){try{localStorage.setItem('bnl_done',JSON.stringify([...S.done]));}catch(e){}}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'':Number(n).toLocaleString();
+const sgn=n=>n==null?'':(n>0?'+':'')+Number(n).toLocaleString();
+function setStatus(msg,err=false){const el=$('status');el.textContent=msg;el.classList.add('visible');el.classList.toggle('err',err);}
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2600);}
+
+// ═════════════════════════════════════════════════════════════════════════
+//  File loading + column detection
+// ═════════════════════════════════════════════════════════════════════════
+const FIELDS=[
+  {k:'bin',   keys:['BINNUMBER','BIN','BINLOCATION','BINNO','BINLOC','LOCATION','BINLOCATIONS']},
+  {k:'part',  keys:['PARTNUMBER','PARTNO','PARTNUM','PART','PN','PARTS']},
+  {k:'onHand',keys:['ONHANDQUANTITY','ONHANDQTY','ONHAND','QOH','QTYONHAND','SYSTEMQTY','QTY','QUANTITY']},
+];
+const normH=h=>String(h??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+// Loose header match: exact key first, then "contains" (e.g. "Part Number(s)", "Bin Location 1")
+function headerScore(h,k){
+  const n=normH(h);if(!n)return 0;
+  if(FIELDS.find(f=>f.k===k).keys.includes(n))return 2;
+  if(k==='bin'&&(n.includes('BIN')||n.includes('LOC')))return 1;
+  if(k==='part'&&n.includes('PART')&&!/DESC|NAME|TYPE|CLASS|SOURCE|STATUS/.test(n))return 1;
+  if(k==='onHand'&&(n.includes('ONHAND')||n.includes('QOH')))return 1;
+  if(k==='onHand'&&/QTY|QUANTITY|AVAIL/.test(n)&&!/ORDER|SALE|SOLD|YTD|MONTH|MIN|MAX|COUNT|BACK/.test(n))return .5;
+  return 0;
+}
+// What the cell values look like
+const looksFordPN=v=>{const c=String(v).toUpperCase().replace(/[\s-]/g,'');return c.length>5&&/^[A-Z0-9]{3}Z\d/.test(c);};
+const looksPartish=v=>{const c=String(v).toUpperCase().replace(/[\s-]/g,'');return c.length>=5&&/\d/.test(c)&&/[A-Z]/.test(c);};
+const looksBin=v=>{const c=String(v).toUpperCase().replace(/\s+/g,'');return c.length>1&&c.length<=8&&/\d/.test(c)&&/[A-Z]/.test(c)&&/^[A-Z0-9\-\.\/]+$/.test(c)&&!looksFordPN(c);}; // 263A-style: digit + letter
+const looksQty=v=>{if(v===''||v==null)return false;const n=Number(String(v).replace(/,/g,''));return Number.isFinite(n)&&Number.isInteger(n)&&n>=-9999&&n<100000;};
+
+function analyzeSheet(aoa){
+  // header row = first row (in the top 40) that names a bin or part column
+  let hdr=-1;
+  for(let i=0;i<Math.min(aoa.length,40);i++){
+    const r=aoa[i];
+    const hasPart=r.some(h=>headerScore(h,'part')),hasBin=r.some(h=>headerScore(h,'bin'));
+    if(hasPart&&hasBin){hdr=i;break;}
+    if(hdr<0&&(hasPart||hasBin))hdr=i;
+  }
+  const start=hdr+1;
+  const width=Math.max(0,...aoa.slice(Math.max(0,start),start+600).map(r=>r.length));
+  const sample=aoa.slice(Math.max(0,start),start+600).filter(r=>r.some(v=>String(v).trim()!==''));
+  const cols=[];
+  for(let c=0;c<width;c++){
+    const vals=sample.map(r=>r[c]).filter(v=>String(v??'').trim()!=='');
+    const n=vals.length||1;
+    cols.push({c,head:hdr>=0?aoa[hdr][c]:'',
+      ford:vals.filter(looksFordPN).length/n, partish:vals.filter(looksPartish).length/n,
+      bin:vals.filter(looksBin).length/n, qty:vals.filter(looksQty).length/n, filled:vals.length/(sample.length||1)});
+  }
+  const pick=(k,scoreFn,exclude)=>{
+    let best=-1,bs=0;
+    for(const col of cols){
+      if(exclude.includes(col.c))continue;
+      const sc=scoreFn(col)+(headerScore(col.head,k)?.5*headerScore(col.head,k):0);
+      if(sc>bs){bs=sc;best=col.c;}
+    }
+    return {idx:best,score:bs};
+  };
+  // Part: Ford-looking values win; a "part" header helps; needs real evidence
+  const part=pick('part',c=>c.ford*2+c.partish*.5,[]);
+  // Bin: short codes with digits (263A), not the part column
+  const bin=pick('bin',c=>c.bin*c.filled,[part.idx]);
+  // On hand: only trust a named column (Months-No-Sale / YTD are numbers too)
+  let onHand=-1;
+  if(hdr>=0){let bs=0;for(const col of cols){if(col.c===part.idx||col.c===bin.idx)continue;const sc=headerScore(col.head,'onHand');if(sc>bs&&col.qty>.5){bs=sc;onHand=col.c;}}}
+  else{const q=cols.find(col=>col.c!==part.idx&&col.c!==bin.idx&&col.qty>.9);if(q)onHand=q.c;} // no headers: first all-number column
+  const fordShare=part.idx>=0?cols[part.idx].ford:0;
+  return {hdr,map:{bin:bin.idx,part:part.idx,onHand},quality:fordShare*sample.length,
+    headerNames:{bin:hdr>=0&&bin.idx>=0?String(aoa[hdr][bin.idx]).trim():'',part:hdr>=0&&part.idx>=0?String(aoa[hdr][part.idx]).trim():'',onHand:hdr>=0&&onHand>=0?String(aoa[hdr][onHand]).trim():''}};
+}
+
+const dropZone=$('dropZone'),fileInput=$('fileInput');
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over');});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag-over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0]);fileInput.value='';});
+$('filePill').addEventListener('click',()=>fileInput.click());
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+
+function handleFile(file){
+  if(typeof XLSX==='undefined'){setStatus('❌ The spreadsheet library did not load — check your connection and reload the page.',true);return;}
+  setStatus(`📄 Reading ${file.name}…`);
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      S.file=file.name;
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      // Use whichever sheet actually holds the most Ford part numbers
+      let best=null;
+      for(const n of wb.SheetNames){
+        const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true});
+        const a=analyzeSheet(aoa);
+        if(!best||a.quality>best.a.quality)best={n,aoa,a};
+      }
+      S.sheet=best.n;S.aoa=best.aoa;S.hdr=best.a.hdr;S.map=best.a.map;S.colNames=best.a.headerNames;
+      build();
+    }catch(err){setStatus(`❌ Could not read that file: ${err.message}`,true);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function toNum(v){
+  if(v===''||v==null)return null;
+  const n=Number(String(v).replace(/,/g,'').trim());
+  return Number.isFinite(n)?n:null;
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+//  Build the model
+// ═════════════════════════════════════════════════════════════════════════
+function colLetter(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function colNote(){
+  const d=(k,lab)=>S.map[k]>=0?`${lab} = col ${colLetter(S.map[k])}${S.colNames&&S.colNames[k]?' “'+S.colNames[k]+'”':''}`:`${lab} = not found`;
+  return [d('bin','Bin'),d('part','Part'),d('onHand','On hand')].join(', ')+(S.sheet?` (sheet “${S.sheet}”)`:'');
+}
+function build(){
+  const m=S.map;
+  if(m.bin<0||m.part<0){
+    setStatus('❌ Couldn\'t find a Bin and a Part Number column in this file. Export the Bin Report from Tekion and try again.',true);
+    $('app').classList.remove('visible');return;
+  }
+  S.hasOnHand=m.onHand>=0;
+  const rows=[];
+  for(let i=Math.max(0,S.hdr+1);i<S.aoa.length;i++){
+    const r=S.aoa[i];
+    const bin=String(r[m.bin]??'').trim().toUpperCase().replace(/\s+/g,'');
+    const raw=String(r[m.part]??'').trim();
+    if(!bin||!raw)continue;
+    if(S.hdr<0&&i===S.aoa.findIndex(x=>x.some(v=>String(v).trim()!==''))&&!looksPartish(raw))continue; // unlabeled header row
+    const part=normalizePart(raw);
+    const p=parsePart(part);
+    const isFord=isFordPrefix(p.prefix)&&/^\d/.test(p.base)&&/\d$/.test(p.base);
+    const bp=binParts(bin);
+    const onHand=S.hasOnHand?toNum(r[m.onHand]):null;
+    rows.push({
+      line:i+1,bin,sec:bp?bp.sec:bin,part,key:part.replace(/\s+/g,''),
+      isFord,prefix:p.prefix,base:p.base,suffix:p.suffix,bd:isFord?baseDigits(p.base):null,
+      bkey:isFord?p.base:'~'+part.replace(/\s+/g,''),
+      onHand,oop:null
+    });
+  }
+  if(!rows.length){setStatus('❌ No rows with both a bin and a part number were found in this file.',true);$('app').classList.remove('visible');return;}
+  S.allRows=rows;
+  model();
+}
+
+// ── SO Parts toggle: special-order / no-location bins ─────────────────────
+// Exact bin codes only.
+const SO_BINS=new Set(['SO','NLW','NLD','WSOP','SOP']);
+const isSOBin=b=>SO_BINS.has(b);
+try{S.showSO=localStorage.getItem('bnl_showSO')!=='0';}catch(e){S.showSO=true;}
+function paintSO(){
+  const b=$('btnSO');b.classList.toggle('on',S.showSO);b.classList.toggle('off',!S.showSO);
+  b.querySelector('b').textContent=S.showSO?'ON':'OFF';
+  const n=S.allRows?S.allRows.filter(r=>isSOBin(r.bin)).length:0;
+  $('soCount').textContent=n?`(${n.toLocaleString()}${S.showSO?'':' hidden'})`:'(none)';
+}
+$('btnSO').addEventListener('click',()=>{
+  S.showSO=!S.showSO;try{localStorage.setItem('bnl_showSO',S.showSO?'1':'0');}catch(e){}
+  if(S.allRows)model();else paintSO();
+});
+
+function model(){
+  const rows=S.showSO?S.allRows:S.allRows.filter(r=>!isSOBin(r.bin));
+  rows.forEach(r=>r.oop=null);
+  S.rows=rows;
+
+  // Bins
+  S.binMap=new Map();
+  for(const r of rows){if(!S.binMap.has(r.bin))S.binMap.set(r.bin,{bin:r.bin,sec:r.sec,rows:[]});S.binMap.get(r.bin).rows.push(r);}
+  S.bins=[...S.binMap.values()].sort((a,b)=>binCmp(a.bin,b.bin));
+  S.bins.forEach((b,i)=>{b.idx=i;b.rows.sort((x,y)=>cmpPN(x.part,y.part));});
+
+  // Groups by base
+  S.groups=new Map();
+  for(const r of rows){
+    if(!S.groups.has(r.bkey))S.groups.set(r.bkey,{bkey:r.bkey,base:r.isFord?r.base:r.part,isFord:r.isFord,bd:r.bd,rows:[]});
+    S.groups.get(r.bkey).rows.push(r);
+  }
+
+  detectOutOfPlace();
+  summarizeGroups();
+
+  const secs=new Set(rows.map(r=>r.sec));
+  const nonFord=rows.filter(r=>!r.isFord).length;
+  const soHidden=S.allRows.length-rows.length;
+  paintSO();
+  setStatus(`✅ ${S.file} · ${rows.length.toLocaleString()} rows${soHidden?` (${soHidden.toLocaleString()} SO-part rows hidden)`:''} · ${S.bins.length.toLocaleString()} bins · ${secs.size} sections${nonFord?` · ${nonFord} non-Ford part numbers kept as-is`:''}${' · '+colNote()}${S.hasOnHand?'':' · no On Hand column found'}`);
+  $('uploadWrap').classList.add('compact');
+  $('filePill').style.display='block';$('fileName').textContent=S.file;
+  $('app').classList.add('visible');
+  renderStats();
+  render();
+}
+
+// ── Location check ────────────────────────────────────────────────────────
+// Shelves run in Ford sort order, so base digits climb bin → bin.
+// A part is OUT OF PLACE when its base doesn't fit this bin's own range or
+// either neighbouring bin's range. A bin's range ignores its own outliers
+// (Tukey fences), so one stray part can't stretch the window to hide itself.
+function quant(sorted,q){const pos=(sorted.length-1)*q,lo=Math.floor(pos),hi=Math.ceil(pos);return sorted[lo]+(sorted[hi]-sorted[lo])*(pos-lo);}
+function detectOutOfPlace(){
+  for(const b of S.bins){
+    const v=b.rows.filter(r=>r.isFord).map(r=>r.bd).sort((x,y)=>x-y);
+    b.nFord=v.length;
+    if(!v.length){b.lo=b.hi=null;continue;}
+    if(v.length>=3){
+      const q1=quant(v,.25),q3=quant(v,.75),iqr=q3-q1;
+      const body=v.filter(x=>x>=q1-1.5*iqr&&x<=q3+1.5*iqr);
+      b.lo=body[0];b.hi=body[body.length-1];
+    }else{b.lo=v[0];b.hi=v[v.length-1];}
+  }
+  const solid=b=>b&&b.nFord>=3;
+  const near=(i,dir)=>{for(let k=1;k<=3;k++){const b=S.bins[i+dir*k];if(!b)return null;if(solid(b))return b;}return null;};
+  const flagged=[];
+  for(const b of S.bins){
+    if(!b.nFord)continue;
+    const prev=near(b.idx,-1),next=near(b.idx,1);
+    let lo,hi;
+    if(solid(b)){
+      lo=Math.min(b.lo,prev?prev.lo:Infinity);
+      hi=Math.max(b.hi,next?next.hi:-Infinity);
+    }else{
+      // 1–2 part bins: judge only against the neighbours, and only when they agree on direction
+      // (own values can't vouch for themselves in a tiny bin)
+      if(!prev||!next||prev.lo>next.hi){b.unchecked=true;continue;}
+      lo=prev.lo;hi=next.hi;
+    }
+    b.winLo=lo;b.winHi=hi;
+    for(const r of b.rows){
+      if(!r.isFord)continue;
+      if(r.bd<lo||r.bd>hi){r.oop={lo,hi};flagged.push(r);}
+    }
+  }
+  // Suggested home
+  const solidBins=S.bins.filter(solid);
+  for(const r of flagged){
+    const g=S.groups.get(r.bkey);
+    const sameBase=[...new Set(g.rows.filter(x=>x.bin!==r.bin&&!x.oop).map(x=>x.bin))];
+    let home=null,why='';
+    if(sameBase.length){home=sameBase.sort((a,b)=>Math.abs(S.binMap.get(a).idx-S.binMap.get(r.bin).idx)-Math.abs(S.binMap.get(b).idx-S.binMap.get(r.bin).idx))[0];why=`same base already in ${sameBase.slice(0,4).join(', ')}${sameBase.length>4?'…':''}`;}
+    else{
+      const fits=solidBins.filter(b=>b.bin!==r.bin&&b.lo<=r.bd&&r.bd<=b.hi).sort((a,b)=>(a.hi-a.lo)-(b.hi-b.lo));
+      if(fits.length){home=fits[0].bin;why=`base fits ${home}'s range`;}
+      else{
+        // falls in a gap — nearest bin edge by value
+        let best=null,bd=Infinity;
+        for(const b of solidBins){if(b.bin===r.bin)continue;const d=Math.min(Math.abs(b.lo-r.bd),Math.abs(b.hi-r.bd));if(d<bd){bd=d;best=b;}}
+        if(best){home=best.bin;why=`closest range is ${best.bin}`;}
+      }
+    }
+    r.oop.home=home;r.oop.why=why;
+    r.oop.dist=home?Math.abs(S.binMap.get(home).idx-S.binMap.get(r.bin).idx):null;
+  }
+  S.oopRows=flagged;
+}
+
+function summarizeGroups(){
+  const list=[...S.groups.values()];
+  for(const g of list){
+    g.rows.sort((a,b)=>binCmp(a.bin,b.bin)||cmpPN(a.part,b.part));   // shelf order: bin first, then Ford sort
+    g.binsArr=[...new Set(g.rows.map(r=>r.bin))].sort(binCmp);
+    g.secsArr=[...new Set(g.rows.map(r=>r.sec))].sort((a,b)=>binCmp(a,b));
+    g.variants=new Set(g.rows.map(r=>r.key)).size;
+    g.onHand=S.hasOnHand?g.rows.reduce((s,r)=>s+(r.onHand||0),0):null;
+    g.nOop=g.rows.filter(r=>r.oop).length;
+    // Scattered: same Ford base in non-adjacent numeric sections
+    const nums=g.secsArr.map(s=>parseInt(s,10)).filter(n=>!isNaN(n));
+    g.scattered=g.isFord&&nums.length>1&&(Math.max(...nums)-Math.min(...nums))>1;
+  }
+  S.groupList=list.sort((a,b)=>a.isFord!==b.isFord?(a.isFord?-1:1):(a.isFord?(a.bd-b.bd||(a.bkey<b.bkey?-1:a.bkey>b.bkey?1:0)):(a.bkey<b.bkey?-1:1)));
+  S.scatterGroups=list.filter(g=>g.scattered).sort((a,b)=>b.secsArr.length-a.secsArr.length||a.bd-b.bd);
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+//  Rendering
+// ═════════════════════════════════════════════════════════════════════════
+function renderStats(){
+  const fordBases=S.groupList.filter(g=>g.isFord).length;
+  const st=[
+    ['',S.rows.length,'rows'],['',S.bins.length,'bins'],['',fordBases,'base numbers'],
+    [S.oopRows.length?'bad':'good',S.oopRows.length,'out of place'],
+    [S.scatterGroups.length?'warn':'good',S.scatterGroups.length,'scattered bases'],
+  ];
+  $('stats').innerHTML=st.map(([c,v,l])=>`<div class="stat ${c}"><div class="v">${fmt(v)}</div><div class="l">${l}</div></div>`).join('');
+  $('bOop').textContent=S.oopRows.length;$('bOop').classList.toggle('hot',S.oopRows.length>0);
+  $('bSc').textContent=S.scatterGroups.length;
+  $('bAll').textContent=fordBases.toLocaleString();
+}
+
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{S.tab=t.dataset.tab;render();}));
+
+function render(){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===S.tab));
+  ({lookup:renderLookup,oop:renderOop,scatter:renderScatter,bases:renderBases})[S.tab]();
+}
+
+// Shared row table
+function qtyCols(){return S.hasOnHand?['On hand']:[];}
+function rowTable(rows,{showAudit=false,curBin=null,noteFn=null}={}){
+  let h=`<table><thead><tr>${showAudit?'<th>☐</th>':''}<th>BIN</th><th>PART NUMBER</th>${qtyCols().map(c=>`<th>${c.toUpperCase()}</th>`).join('')}<th>NOTE</th></tr></thead><tbody>`;
+  for(const r of rows){
+    const id=r.bin+'|'+r.key;
+    const done=showAudit&&S.done.has(id);
+    const cls=[r.oop&&!done?'oop':'',done?'done':''].join(' ');
+    let note=noteFn?noteFn(r):defaultNote(r);
+    h+=`<tr class="${cls}" data-id="${esc(id)}">
+      ${showAudit?`<td class="audit">${done?'✓':'☐'}</td>`:''}
+      <td class="mono c"><span class="lnk" data-q="${esc(r.bin)}"${r.bin===curBin?' style="text-decoration:none;color:inherit"':''}>${esc(r.bin)}</span></td>
+      <td class="mono">${esc(r.part)}${r.isFord?'':' <span class="flag nf">non-Ford</span>'}</td>
+      ${S.hasOnHand?`<td class="c">${fmt(r.onHand)}</td>`:''}
+      <td class="note">${note}</td></tr>`;
+  }
+  return h+'</tbody></table>';
+}
+function defaultNote(r){
+  if(!r.oop)return '';
+  const home=r.oop.home?` → likely belongs near <span class="lnk" data-q="${esc(r.oop.home)}">${esc(r.oop.home)}</span> <span style="font-weight:400">(${esc(r.oop.why)})</span>`:'';
+  return `📍 Out of place${home}`;
+}
+function groupFlags(g){
+  let f='';
+  if(!g.isFord)f+='<span class="flag nf">non-Ford</span>';
+  if(g.nOop)f+=`<span class="flag oop">${g.nOop} out of place</span>`;
+  if(g.scattered)f+=`<span class="flag sc">scattered</span>`;
+  return f;
+}
+function groupCard(g,curBin=null){
+  const qty=[];
+  if(g.onHand!=null)qty.push(`on hand <b>${fmt(g.onHand)}</b>`);
+  const ok=!g.nOop&&!g.scattered;
+  return `<div class="report-container">
+    <div class="report-title${ok?' ok':''}"><span class="mono" style="font-size:16px">${g.isFord?'BASE '+esc(g.base):esc(g.base)}</span>
+      <span class="sub">${g.variants} part number${g.variants!==1?'s':''} · ${g.binsArr.length} bin${g.binsArr.length!==1?'s':''} · section${g.secsArr.length!==1?'s':''} ${g.secsArr.map(esc).join(', ')}${qty.length?' · '+qty.join(' · '):''}</span>
+      <span style="margin-left:auto">${groupFlags(g)||'✓ all together'}</span></div>
+    <div class="report-summary"><span style="font-weight:700;margin-right:4px">Lives in:</span>${g.binsArr.map(b=>`<span class="chip${b===curBin?' cur':''}" data-q="${esc(b)}">${esc(b)}</span>`).join('')}</div>
+    ${rowTable(g.rows,{curBin})}
+  </div>`;
+}
+
+// ── Lookup ────────────────────────────────────────────────────────────────
+function resolveQuery(q){
+  q=q.trim().toUpperCase();
+  const out={bin:null,exact:[],digits:[],starts:[],other:[],text:[]};
+  if(!q)return out;
+  const qBin=q.replace(/\s+/g,'');
+  if(S.binMap.has(qBin)){out.bin=S.binMap.get(qBin);return out;}   // a bin search is just the bin
+  const n=normalizePart(q),p=parsePart(n);
+  let base;
+  if(isFordPrefix(p.prefix)&&p.base)base=p.base;            // full PN or prefix+base
+  else base=q.replace(/[\s-]/g,'');
+  const stripped=base.replace(/[A-Z]+$/,'');                // "8327A" → "8327"; Ford bases end in a digit
+  if(stripped&&/\d$/.test(stripped))base=stripped;
+  const g=S.groups.get(base);if(g&&g.isFord)out.exact.push(g);
+  if(/^\d+$/.test(base)){                                    // 13409 also finds 13A409 (sort ignores embedded letters)
+    out.digits=S.groupList.filter(x=>x.isFord&&x.bkey!==base&&String(x.bd)===base);
+  }
+  const seen=new Set([...out.exact,...out.digits].map(x=>x.bkey));
+  if(base.length>=2)out.starts=S.groupList.filter(x=>x.isFord&&!seen.has(x.bkey)&&x.bkey.startsWith(base)).slice(0,40);
+  const qc=q.replace(/[\s-]/g,'');
+  if(qc.length>=3)out.other=S.groupList.filter(x=>!x.isFord&&x.bkey.includes(qc)).slice(0,20);
+  // Safety net: if the base logic found nothing, match the typed text anywhere in a part number
+  if(!out.exact.length&&!out.digits.length&&qc.length>=3){
+    const hit=new Map();
+    for(const r of S.rows){if(r.key.includes(qc)&&!hit.has(r.bkey))hit.set(r.bkey,S.groups.get(r.bkey));if(hit.size>=15)break;}
+    out.text=[...hit.values()].filter(g=>!out.other.includes(g));
+  }
+  return out;
+}
+function renderLookup(){
+  const v=$('view');
+  if(!$('q')){
+    v.innerHTML=`<div class="search-box">
+      <input id="q" placeholder="Base number, part number, or bin — e.g. 8327 · FL3Z-3C529-AS · 263A" autocomplete="off" spellcheck="false">
+      <div class="search-hint">Type a <b>base</b> to see every bin that family lives in, a full <b>part number</b> to jump to its base, or a <b>bin</b> for its contents and base range.</div>
+    </div><div id="lookupOut"></div>`;
+    const qi=$('q');qi.value=S.query;
+    let t;qi.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{S.query=qi.value;drawLookup();},150);});
+    qi.focus();
+  }
+  drawLookup();
+}
+function drawLookup(){
+  const out=$('lookupOut');if(!out)return;
+  const r=resolveQuery(S.query);
+  S.lookupGroups=[...r.exact,...r.digits,...r.text];S.lookupBin=r.bin;
+  if(!S.query.trim()){
+    out.innerHTML=`<div class="empty">Start typing. Biggest problem families right now:<br><br>${
+      S.groupList.filter(g=>g.isFord&&(g.nOop||g.scattered)).sort((a,b)=>(b.nOop*2+(b.scattered?1:0))-(a.nOop*2+(a.scattered?1:0))).slice(0,24)
+        .map(g=>`<span class="chip" data-q="${esc(g.base)}" style="margin:3px">${esc(g.base)}</span>`).join('')||'none — everything sits where its base says it should 🎉'}</div>`;
+    return;
+  }
+  let h='';
+  if(r.bin)h+=binCard(r.bin);
+  for(const g of S.lookupGroups)h+=groupCard(g,r.bin?r.bin.bin:null);
+  if(r.digits.length&&r.exact.length===0)h=`<div class="similar">No base is exactly <b class="mono">${esc(S.query.trim().toUpperCase())}</b> — showing bases with the same digits (embedded letters ignored, same as shelf sort).</div>`+h;
+  if(r.text.length)h=`<div class="similar">No base number matched exactly — showing part numbers that contain <b class="mono">${esc(S.query.trim().toUpperCase())}</b>.</div>`+h;
+  if(r.starts.length)h+=`<div class="similar">Bases starting with this: ${r.starts.map(g=>`<span class="chip" data-q="${esc(g.base)}">${esc(g.base)}</span>`).join('')}${r.starts.length>=40?' …':''}</div>`;
+  if(r.other.length)h+=`<div class="similar">Non-Ford matches: ${r.other.map(g=>`<span class="chip" data-q="${esc(g.base)}">${esc(g.base)}</span>`).join('')}</div>`;
+  if(r.other.length&&!r.exact.length&&!r.digits.length&&!r.bin)for(const g of r.other.slice(0,5))h+=groupCard(g);
+  if(!h)h=`<div class="empty">Nothing matches <b class="mono">${esc(S.query)}</b> in this file.</div>`;
+  out.innerHTML=h;
+}
+function binCard(b){
+  const prev=S.bins[b.idx-1],next=S.bins[b.idx+1];
+  const fr=b.rows.filter(r=>r.isFord);
+  const range=fr.length?`bases ${esc(fr[0].base)} → ${esc(fr[fr.length-1].base)}`:'no Ford parts';
+  const nO=b.rows.filter(r=>r.oop).length;
+  return `<div class="report-container">
+    <div class="report-title${nO?'':' ok'}"><span class="mono" style="font-size:16px">BIN ${esc(b.bin)}</span>
+      <span class="sub">section ${esc(b.sec)} · ${b.rows.length} part${b.rows.length!==1?'s':''} · ${range}${b.unchecked?' · too few parts to location-check':''}</span>
+      <span style="margin-left:auto">${nO?`<span class="flag oop">${nO} out of place</span>`:'✓ in sequence'}</span></div>
+    <div class="report-summary">${prev?`<span class="chip" data-q="${esc(prev.bin)}">◀ ${esc(prev.bin)}</span>`:''}${next?`<span class="chip" data-q="${esc(next.bin)}">${esc(next.bin)} ▶</span>`:''}
+      <span style="margin-left:8px;font-size:12px">Shown in shelf (Ford sort) order. Click a part's base on any row to see where else that family lives.</span></div>
+    ${rowTable(b.rows,{curBin:b.bin,noteFn:r=>{const g=S.groups.get(r.bkey);const elsewhere=g?g.binsArr.filter(x=>x!==b.bin):[];
+      return (r.oop?defaultNote(r)+'<br>':'')+(r.isFord?`<span class="lnk" data-q="${esc(r.base)}">base ${esc(r.base)}</span>${elsewhere.length?` also in ${elsewhere.slice(0,6).map(x=>`<span class="lnk" data-q="${esc(x)}">${esc(x)}</span>`).join(', ')}${elsewhere.length>6?'…':''}`:''}`:'');}})}
+  </div>`;
+}
+
+// ── Out of place ──────────────────────────────────────────────────────────
+function renderOop(){
+  const secs=[...new Set(S.oopRows.map(r=>r.sec))].sort(binCmp);
+  let rows=S.oopRows;
+  if(S.oopSection)rows=rows.filter(r=>r.sec===S.oopSection);
+  rows=[...rows].sort((a,b)=>binCmp(a.bin,b.bin)||cmpPN(a.part,b.part));
+  let h=`<div class="search-box" style="padding:10px 16px">
+    <select class="sel" id="oopSec"><option value="">All sections (${S.oopRows.length})</option>${secs.map(s=>`<option${s===S.oopSection?' selected':''} value="${esc(s)}">Section ${esc(s)} (${S.oopRows.filter(r=>r.sec===s).length})</option>`).join('')}</select>
+    <div class="search-hint" style="max-width:none">Tick ☐ as you move each part — ticks stay in this browser.</div></div>`;
+  if(!rows.length){$('view').innerHTML=h+`<div class="empty">No out-of-place parts${S.oopSection?' in this section':''}. Every base sits inside its bin's neighbourhood. 🎉</div>`;bindOop();return;}
+  h+=`<div class="report-container">
+    <div class="report-title">OUT OF PLACE — ${rows.length} part${rows.length!==1?'s':''} whose base doesn't fit their bin or either neighbour</div>
+    <div class="report-legend">Shelves run in Ford sort order, so base numbers climb bin to bin. A part is flagged when its base falls outside this bin's range <b>and</b> the ranges of the bins on either side.
+      The suggested home is a best guess: first a bin where the same base already lives, otherwise the bin whose base range it fits. Treat it as where to look, then confirm on the shelf.
+      Bins with only 1–2 parts are checked against their neighbours only.</div>
+    ${rowTable(rows,{showAudit:true,noteFn:r=>{
+      const home=r.oop.home?`→ <span class="lnk" data-q="${esc(r.oop.home)}">${esc(r.oop.home)}</span>${r.oop.dist!=null?` <span style="font-weight:400">(${r.oop.dist} bin${r.oop.dist!==1?'s':''} away · ${esc(r.oop.why)})</span>`:''}`:'no clear home';
+      return `${home}<br><span style="font-weight:400">bin window: ${fmt(r.oop.lo)}–${fmt(r.oop.hi)} · this base: <span class="lnk" data-q="${esc(r.base)}">${esc(r.base)}</span></span>`;}})}
+  </div>`;
+  $('view').innerHTML=h;bindOop();
+}
+function bindOop(){const s=$('oopSec');if(s)s.addEventListener('change',()=>{S.oopSection=s.value;renderOop();});}
+
+// ── Scattered ─────────────────────────────────────────────────────────────
+function renderScatter(){
+  if(!S.scatterGroups.length){$('view').innerHTML=`<div class="empty">No base family is split across non-adjacent sections.</div>`;return;}
+  let h=`<div class="report-container"><div class="report-title">SCATTERED BASES — same base number living in sections that aren't next to each other</div>
+    <div class="report-legend">Some of these are legit (bulk or oversize parts kept in their own area). The rest are a part family that drifted. Click a base to see every row.</div>
+    <table><thead><tr><th>BASE</th><th>PART #s</th><th>BINS</th><th>SECTIONS</th>${qtyCols().map(c=>`<th>${c.toUpperCase()}</th>`).join('')}<th>FLAGS</th></tr></thead><tbody>`;
+  for(const g of S.scatterGroups)h+=groupSummaryRow(g);
+  $('view').innerHTML=h+'</tbody></table></div>';
+}
+function groupSummaryRow(g){
+  return `<tr><td class="mono"><span class="lnk" data-q="${esc(g.base)}">${esc(g.base)}</span></td>
+    <td class="c">${g.variants}</td>
+    <td class="mono">${g.binsArr.slice(0,8).map(b=>`<span class="lnk" data-q="${esc(b)}">${esc(b)}</span>`).join(', ')}${g.binsArr.length>8?` +${g.binsArr.length-8}`:''}</td>
+    <td class="mono c">${g.secsArr.map(esc).join(', ')}</td>
+    ${S.hasOnHand?`<td class="c">${fmt(g.onHand)}</td>`:''}
+    <td>${groupFlags(g)}</td></tr>`;
+}
+
+// ── All bases ─────────────────────────────────────────────────────────────
+function basesList(){
+  let list=S.groupList;
+  const f=S.basesFilter.trim().toUpperCase().replace(/[\s-]/g,'');
+  if(f)list=list.filter(g=>g.bkey.replace(/^~/,'').includes(f)||g.binsArr.some(b=>b===f)||g.secsArr.includes(f));
+  const s=S.basesSort;
+  if(s==='bins')list=[...list].sort((a,b)=>b.binsArr.length-a.binsArr.length);
+  else if(s==='issues')list=list.filter(g=>g.nOop||g.scattered);
+  return list;
+}
+function renderBases(){
+  const list=basesList();
+  let h=`<div class="search-box" style="padding:10px 16px">
+    <input class="filter-in" id="bf" placeholder="Filter: base, bin or section" value="${esc(S.basesFilter)}" style="font-size:14px;padding:8px 12px;flex:0 1 320px">
+    <select class="sel" id="bs">
+      <option value="base"${S.basesSort==='base'?' selected':''}>Shelf order</option>
+      <option value="bins"${S.basesSort==='bins'?' selected':''}>Most bins first</option>
+      <option value="issues"${S.basesSort==='issues'?' selected':''}>Only flagged</option>
+    </select>
+    <div class="search-hint" style="max-width:none">${list.length.toLocaleString()} base families</div></div>
+    <div class="report-container"><table><thead><tr><th>BASE</th><th>PART #s</th><th>BINS</th><th>SECTIONS</th>${qtyCols().map(c=>`<th>${c.toUpperCase()}</th>`).join('')}<th>FLAGS</th></tr></thead><tbody>`;
+  for(const g of list.slice(0,S.basesLimit))h+=groupSummaryRow(g);
+  h+='</tbody></table>';
+  if(list.length>S.basesLimit)h+=`<div class="more"><button id="bm">Show more (${(list.length-S.basesLimit).toLocaleString()} left)</button></div>`;
+  $('view').innerHTML=h+'</div>';
+  const bf=$('bf');let t;
+  bf.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{S.basesFilter=bf.value;S.basesLimit=200;renderBases();const n=$('bf');n.focus();n.setSelectionRange(n.value.length,n.value.length);},200);});
+  $('bs').addEventListener('change',e=>{S.basesSort=e.target.value;S.basesLimit=200;renderBases();});
+  const bm=$('bm');if(bm)bm.addEventListener('click',()=>{S.basesLimit+=500;renderBases();});
+}
+
+// ── Global clicks: jump to lookup, audit ticks ────────────────────────────
+$('view').addEventListener('click',e=>{
+  const a=e.target.closest('td.audit');
+  if(a){const tr=a.closest('tr');const id=tr.dataset.id;if(S.done.has(id))S.done.delete(id);else S.done.add(id);saveDone();renderOop();return;}
+  const q=e.target.closest('[data-q]');
+  if(q){jump(q.dataset.q);}
+});
+function jump(q){
+  S.query=q;S.tab='lookup';
+  if(!$('q'))render();else{$('q').value=q;render();}
+  window.scrollTo({top:$('app').offsetTop-10,behavior:'smooth'});
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+//  Export
+// ═════════════════════════════════════════════════════════════════════════
+function rowCsv(r,extra=[]){
+  const base=[r.bin,r.part,r.isFord?r.base:''];
+  if(S.hasOnHand)base.push(r.onHand??'');
+  return base.concat(extra);
+}
+function rowCsvHead(extra=[]){
+  const h=['BIN','PART NUMBER','BASE'];
+  if(S.hasOnHand)h.push('ON HAND');
+  return h.concat(extra);
+}
+function viewData(){
+  if(S.tab==='lookup'){
+    const rows=[];const head=rowCsvHead(['NOTE']);
+    const seen=new Set();
+    const add=r=>{const k=r.line;if(seen.has(k))return;seen.add(k);rows.push(rowCsv(r,[r.oop?('Out of place → '+(r.oop.home||'?')):'']));};
+    if(S.lookupBin)S.lookupBin.rows.forEach(add);
+    S.lookupGroups.forEach(g=>g.rows.forEach(add));
+    return{name:`base_lookup_${(S.query||'all').trim().replace(/[^A-Z0-9]+/gi,'_')}`,rows:[head,...rows]};
+  }
+  if(S.tab==='oop'){
+    const rows=S.oopRows.filter(r=>!S.oopSection||r.sec===S.oopSection).sort((a,b)=>binCmp(a.bin,b.bin)||cmpPN(a.part,b.part))
+      .map(r=>rowCsv(r,[`${r.oop.home?'→ '+r.oop.home+' ('+r.oop.why+')':'no clear home'}${S.done.has(r.bin+'|'+r.key)?' · MOVED':''}`]));
+    return{name:'out_of_place',rows:[rowCsvHead(['NOTE']),...rows]};
+  }
+  const list=S.tab==='scatter'?S.scatterGroups:basesList();
+  const head=['BASE','PART NUMBERS','BINS','SECTIONS'];
+  if(S.hasOnHand)head.push('ON HAND');
+  head.push('NOTE');
+  const rows=list.map(g=>{const r=[g.base,g.variants,g.binsArr.join(' '),g.secsArr.join(' ')];
+    if(S.hasOnHand)r.push(g.onHand);
+    r.push([g.nOop?g.nOop+' out of place':'',g.scattered?'scattered':''].filter(Boolean).join(' · '));return r;});
+  return{name:S.tab==='scatter'?'scattered_bases':'all_bases',rows:[head,...rows]};
+}
+const toCsv=rows=>rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+
+let downloadsNs=null;
+try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{downloadsNs=d;}).catch(()=>{});}catch(e){}
+
+$('btnExport').addEventListener('click',async()=>{
+  const {name,rows}=viewData();
+  if(rows.length<2){toast('Nothing in this view to export');return;}
+  const csv=toCsv(rows),filename=name+'.csv';
+  if(downloadsNs){
+    try{await downloadsNs.save({filename,data:csv});toast('Saved '+filename);return;}
+    catch(err){if(err&&err.code==='declined')return;}
+  }
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));
+    a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    toast('Downloading '+filename+' — if nothing happens, use Copy CSV');
+  }catch(e){toast('Download blocked here — use Copy CSV instead');}
+});
+$('btnCopy').addEventListener('click',async()=>{
+  const {rows}=viewData();
+  if(rows.length<2){toast('Nothing in this view to copy');return;}
+  try{await navigator.clipboard.writeText(toCsv(rows));toast(`Copied ${rows.length-1} rows — paste into Excel`);}
+  catch(e){toast('Clipboard blocked in this view');}
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+//  Print sheet (PDF) — jsPDF + autotable, loaded on first use
+// ═════════════════════════════════════════════════════════════════════════
+const PDF_LIBS=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+                'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js'];
+let pdfReady=null;
+function loadPdfLibs(){
+  if(pdfReady)return pdfReady;
+  const load=src=>new Promise((ok,bad)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>bad(new Error('Could not load '+src.split('/').pop()));document.head.appendChild(t);});
+  pdfReady=load(PDF_LIBS[0]).then(()=>load(PDF_LIBS[1])).catch(e=>{pdfReady=null;throw e;});
+  return pdfReady;
+}
+const sections=()=>[...new Set(S.bins.map(b=>b.sec))];
+function viewLabel(){
+  if(S.tab==='lookup'){
+    if(S.lookupBin)return `Bin ${S.lookupBin.bin}${S.lookupGroups.length?' + matching bases':''}`;
+    if(S.lookupGroups.length)return S.lookupGroups.length===1?`Base ${S.lookupGroups[0].base}`:`${S.lookupGroups.length} bases matching “${S.query.trim().toUpperCase()}”`;
+    return '';
+  }
+  if(S.tab==='oop')return `Out of place${S.oopSection?' — section '+S.oopSection:''}`;
+  if(S.tab==='scatter')return 'Scattered bases';
+  if(S.tab==='bases')return `All bases${S.basesFilter?` (filter “${S.basesFilter}”)`:''}`;
+  return '';
+}
+function openPrint(){
+  if(!S.rows.length)return;
+  const secs=sections();
+  const opt=s=>`<option value="${esc(s)}">${esc(s)}</option>`;
+  $('pFrom').innerHTML=secs.map(opt).join('');$('pTo').innerHTML=secs.map(opt).join('');
+  // Default the range to whatever section is in focus
+  const focus=S.lookupBin?S.lookupBin.sec:(S.tab==='oop'&&S.oopSection)?S.oopSection:(S.lookupGroups[0]?.secsArr[0]);
+  $('pFrom').value=focus&&secs.includes(focus)?focus:secs[0];
+  $('pTo').value=focus&&secs.includes(focus)?focus:secs[secs.length-1];
+  const vl=viewLabel();
+  const viewRadio=document.querySelector('input[name=pscope][value=view]');
+  viewRadio.disabled=!vl;$('pViewDesc').textContent=vl||'Nothing showing yet — search something first';
+  if(!vl&&viewRadio.checked)document.querySelector('input[name=pscope][value=sections]').checked=true;
+  paintPrintMode();updateRangeCount();$('pMsg').textContent='';$('pMsg').style.color='';
+  $('printModal').hidden=false;
+}
+function rangeBins(){
+  const secs=sections();let a=secs.indexOf($('pFrom').value),b=secs.indexOf($('pTo').value);
+  if(a>b)[a,b]=[b,a];const keep=new Set(secs.slice(a,b+1));
+  return S.bins.filter(x=>keep.has(x.sec));
+}
+function updateRangeCount(){const bins=rangeBins();$('pRangeCount').textContent=`${bins.length} bins · ${bins.reduce((n,b)=>n+b.rows.length,0).toLocaleString()} parts`;}
+$('pFrom').addEventListener('change',()=>{document.querySelector('input[name=pscope][value=sections]').checked=true;updateRangeCount();});
+$('pTo').addEventListener('change',()=>{document.querySelector('input[name=pscope][value=sections]').checked=true;updateRangeCount();});
+$('btnPrint').addEventListener('click',openPrint);
+// Inside Claude's artifact viewer the frame is sandboxed and window.print() is ignored,
+// so there we fall back to saving a PDF. Anywhere else, print straight to the dialog.
+const IN_CLAUDE=(()=>{try{return !!(window.claude&&typeof window.claude.use==='function');}catch(e){return false;}})();
+function paintPrintMode(){
+  $('pGo').textContent=IN_CLAUDE?'Save PDF to print':'🖨 Print';
+  const n=$('pNote');n.style.display=IN_CLAUDE?'block':'none';
+  n.innerHTML=IN_CLAUDE?'Claude\'s viewer blocks printing, so this saves a PDF instead. Open the page file in Chrome (or from KGHub) and this button goes straight to the print dialog.':'';
+}
+$('pCancel').addEventListener('click',()=>$('printModal').hidden=true);
+$('printModal').addEventListener('click',e=>{if(e.target.id==='printModal')$('printModal').hidden=true;});
+
+// Plain-ASCII notes (PDF standard fonts have no emoji / arrows)
+const pdfOopNote=r=>r.oop?`OUT OF PLACE -> ${r.oop.home||'?'}${r.oop.dist!=null?` (${r.oop.dist} bins away)`:''}`:'';
+function sheetRows(scope,boxes){
+  const NAVY=[31,78,121],RED=[255,215,215],REDT=[192,0,0];
+  const body=[];let title='',sub='';
+  const ncol=boxes?6:4;
+  const head=boxes?[['','BIN','PART NUMBER','ON HAND','FOUND','NOTE']]:[['BIN','PART NUMBER','ON HAND','NOTE']];
+  const band=(text)=>body.push([{content:text,colSpan:ncol,styles:{fillColor:NAVY,textColor:255,fontStyle:'bold',fontSize:9}}]);
+  const part=(r,note)=>{
+    const n=note!==undefined?note:pdfOopNote(r);
+    const cells=boxes?['',r.bin,r.part,r.onHand??'','',n]:[r.bin,r.part,r.onHand??'',n];
+    if(r.oop)body.push(cells.map(c=>({content:String(c),styles:{fillColor:RED,textColor:REDT,fontStyle:'bold'}})));
+    else body.push(cells.map(String));
+  };
+  if(scope==='sections'){
+    const bins=rangeBins();
+    title=`Bin-by-bin — sections ${bins[0]?.sec} to ${bins[bins.length-1]?.sec}`;
+    for(const b of bins){
+      const fr=b.rows.filter(r=>r.isFord),nO=b.rows.filter(r=>r.oop).length;
+      band(`BIN ${b.bin}  ·  ${b.rows.length} part${b.rows.length!==1?'s':''}${fr.length?`  ·  bases ${fr[0].base} -> ${fr[fr.length-1].base}`:''}${nO?`  ·  ${nO} OUT OF PLACE`:''}`);
+      b.rows.forEach(r=>part(r));
+    }
+  }else if(scope==='oop'||(scope==='view'&&S.tab==='oop')){
+    let rows=S.oopRows;if(scope==='view'&&S.oopSection)rows=rows.filter(r=>r.sec===S.oopSection);
+    rows=[...rows].filter(r=>!S.done.has(r.bin+'|'+r.key)).sort((a,b)=>binCmp(a.bin,b.bin)||cmpPN(a.part,b.part));
+    title=`Out-of-place pick list${scope==='view'&&S.oopSection?' — section '+S.oopSection:''}`;
+    sub=S.done.size?'Parts already ticked as moved are left off.':'';
+    let cur='';
+    for(const r of rows){if(r.sec!==cur){cur=r.sec;band(`SECTION ${cur}`);}
+      part(r,`-> ${r.oop.home||'no clear home'}${r.oop.dist!=null?` (${r.oop.dist} bins away)`:''}  ·  ${r.oop.why||''}`);}
+  }else if(S.tab==='lookup'){
+    title=`Lookup — ${viewLabel()}`;
+    if(S.lookupBin){const b=S.lookupBin;band(`BIN ${b.bin}  ·  ${b.rows.length} parts`);b.rows.forEach(r=>part(r));}
+    for(const g of S.lookupGroups){band(`BASE ${g.base}  ·  ${g.variants} part number${g.variants!==1?'s':''}  ·  lives in ${g.binsArr.join(', ')}${g.onHand!=null?`  ·  on hand ${g.onHand}`:''}`);g.rows.forEach(r=>part(r));}
+  }else{
+    // Scattered / All bases: one line per base family
+    const list=S.tab==='scatter'?S.scatterGroups:basesList();
+    title=S.tab==='scatter'?'Scattered bases':viewLabel();
+    const h=boxes?[['','BASE','BINS','ON HAND','FOUND','NOTE']]:[['BASE','BINS','ON HAND','NOTE']];
+    for(const g of list){
+      const note=[g.nOop?g.nOop+' out of place':'',g.scattered?'sections '+g.secsArr.join(', '):''].filter(Boolean).join('  ·  ');
+      const cells=boxes?['',g.base,g.binsArr.join(', '),g.onHand??'','',note]:[g.base,g.binsArr.join(', '),g.onHand??'',note];
+      body.push(g.nOop?cells.map(c=>({content:String(c),styles:{fillColor:RED,textColor:REDT}})):cells.map(String));
+    }
+    return {title,sub,head:h,body,summary:true};
+  }
+  return {title,sub,head,body};
+}
+
+function printHtml(spec,boxes){
+  const stamp=new Date().toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const ncol=spec.head[0].length;
+  const cls=i=>{ // column roles by header name
+    const h=spec.head[0][i];
+    if(boxes&&i===0)return 'box';
+    if(h==='FOUND')return 'found';
+    if(h==='BIN'||h==='BASE')return 'mono b';
+    if(h==='PART NUMBER'||h==='BINS')return 'mono';
+    if(h==='ON HAND')return 'c';
+    return '';
+  };
+  let h=`<div class="ph"><div><h1>Parts Analysis Sheet</h1><div class="t">${esc(spec.title)}</div></div>
+    <div class="m">${esc(S.file)} · ${esc(stamp)} · SO parts ${S.showSO?'included':'hidden'}<br>Ken Garff Ford — Base Number Locator</div></div>`;
+  if(spec.sub)h+=`<p class="sub">${esc(spec.sub)}</p>`;
+  h+=`<table><thead><tr>${spec.head[0].map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`;
+  for(const row of spec.body){
+    const first=row[0];
+    if(first&&typeof first==='object'&&first.colSpan>1){h+=`<tr class="band"><td colspan="${ncol}">${esc(first.content)}</td></tr>`;continue;}
+    const isOop=row.some(c=>c&&typeof c==='object'&&c.styles&&c.styles.fillColor);
+    h+=`<tr${isOop?' class="oop"':''}>${row.map((c,i)=>{const v=typeof c==='object'?c.content:c;
+      return `<td class="${cls(i)}">${boxes&&i===0?'<span></span>':esc(v)}</td>`;}).join('')}</tr>`;
+  }
+  h+=`</tbody></table><div class="pf">Checked by: ______________________ &nbsp;&nbsp; Date: ____________</div>`;
+  $('printArea').innerHTML=h;
+  $('printModal').hidden=true;
+  setTimeout(()=>window.print(),50);
+}
+$('pGo').addEventListener('click',async()=>{
+  const scope=document.querySelector('input[name=pscope]:checked').value;
+  const boxes=$('pBoxes').checked;
+  const spec=sheetRows(scope,boxes);
+  if(!spec.body.length){$('pMsg').textContent='Nothing to print for that choice.';return;}
+  if(!IN_CLAUDE){printHtml(spec,boxes);return;}
+  $('pMsg').style.color='#93b8d4';$('pMsg').textContent='Building PDF…';
+  try{await loadPdfLibs();}catch(e){$('pMsg').style.color='#ff9b9b';$('pMsg').textContent='Could not load the PDF tools — check your connection and try again.';return;}
+  try{
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF({orientation:'portrait',unit:'pt',format:'letter'});
+    const W=doc.internal.pageSize.getWidth(),M=36;
+    const stamp=new Date().toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+    const meta=`${S.file}  ·  ${stamp}  ·  SO parts ${S.showSO?'included':'hidden'}`;
+    const colStyles=spec.summary
+      ?(boxes?{0:{cellWidth:20},1:{cellWidth:60,font:'courier',fontStyle:'bold'},2:{cellWidth:150,font:'courier'},3:{cellWidth:48,halign:'center'},4:{cellWidth:48}}
+             :{0:{cellWidth:70,font:'courier',fontStyle:'bold'},1:{cellWidth:190,font:'courier'},2:{cellWidth:56,halign:'center'}})
+      :(boxes?{0:{cellWidth:20},1:{cellWidth:50,font:'courier',fontStyle:'bold'},2:{cellWidth:112,font:'courier'},3:{cellWidth:46,halign:'center'},4:{cellWidth:46}}
+             :{0:{cellWidth:56,font:'courier',fontStyle:'bold'},1:{cellWidth:130,font:'courier'},2:{cellWidth:56,halign:'center'}});
+    doc.autoTable({
+      head:spec.head,body:spec.body,theme:'grid',startY:spec.sub?78:66,
+      margin:{top:62,left:M,right:M,bottom:36},
+      styles:{fontSize:8.5,cellPadding:3.5,lineColor:[190,190,190],lineWidth:.5,textColor:[26,26,26],overflow:'linebreak'},
+      headStyles:{fillColor:[198,239,206],textColor:[31,78,121],fontStyle:'bold',halign:'center'},
+      columnStyles:colStyles,
+      didDrawCell:d=>{
+        if(boxes&&d.section==='body'&&d.column.index===0&&d.cell.colSpan===1){
+          const s=9,x=d.cell.x+(d.cell.width-s)/2,y=d.cell.y+(d.cell.height-s)/2;
+          doc.setDrawColor(90);doc.setLineWidth(.8);doc.rect(x,y,s,s);
+        }
+      },
+      didDrawPage:d=>{
+        doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(31,78,121);
+        doc.text('Parts Analysis Sheet',M,32);
+        doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(60);
+        doc.text(spec.title,M,48);
+        doc.setFontSize(8);doc.setTextColor(110);
+        doc.text(meta,W-M,32,{align:'right'});
+        doc.text('Ken Garff Ford — Base Number Locator',W-M,48,{align:'right'});
+        if(spec.sub&&d.pageNumber===1){doc.setFontSize(8);doc.text(spec.sub,M,64);}
+      }
+    });
+    // Page x of y + sign-off line
+    const n=doc.internal.getNumberOfPages(),H=doc.internal.pageSize.getHeight();
+    for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);
+      doc.text(`Page ${i} of ${n}`,W-M,H-18,{align:'right'});
+      doc.text('Checked by: ______________________    Date: ____________',M,H-18);}
+    const fname=`parts_analysis_${(scope==='sections'?'sections_'+$('pFrom').value+'-'+$('pTo').value:spec.title).replace(/[^A-Z0-9]+/gi,'_').replace(/^_|_$/g,'').slice(0,60)}.pdf`;
+    const buf=doc.output('arraybuffer');
+    if(downloadsNs){
+      try{await downloadsNs.save({filename:fname,data:buf});$('printModal').hidden=true;toast('Saved '+fname+' — open it and print');return;}
+      catch(err){if(err&&err.code==='declined'){$('pMsg').textContent='';return;}}
+    }
+    // Outside Claude (or if saving isn't available): normal browser download
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));a.download=fname;
+    document.body.appendChild(a);a.click();a.remove();
+    $('printModal').hidden=true;toast('Downloading '+fname+' — open it and print');
+  }catch(e){$('pMsg').style.color='#ff9b9b';$('pMsg').textContent='PDF failed: '+e.message;}
+});
+</script>
+</body>
+</html>

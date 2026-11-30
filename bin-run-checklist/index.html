@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bin Run Checklist</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#1F4E79;--blue:#2E75B6;--green:#375623;--lt-green:#C6EFCE;--dk-green:#70AD47;
+    --red:#C00000;--lt-red:#FFD7D7;--orange:#FFE0B2;--orange-t:#E65100;--yellow:#FFFDE7;
+    --panel:#132338;--bg:#0d1b2e;--dim:#93b8d4;--dimmer:#6a8fa8;--line:#e3e8ee;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--bg);color:#1a1a1a;min-height:100vh;}
+  button,input{font-family:inherit;}
+  .app-header{background:linear-gradient(135deg,#0d1b2e 0%,#1F4E79 60%,#2E75B6 100%);padding:20px 28px;display:flex;align-items:center;gap:16px;border-bottom:2px solid var(--blue);flex-wrap:wrap;}
+  .logo{width:42px;height:42px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none;}
+  .app-header h1{font-size:21px;font-weight:700;color:#fff;}
+  .app-header p{font-size:13px;color:var(--dim);margin-top:2px;}
+  .save-mode{margin-left:auto;font-size:12px;color:var(--dim);background:rgba(0,0,0,.25);border:1px solid var(--blue);border-radius:20px;padding:5px 12px;}
+  .save-mode.cloud{border-color:var(--dk-green);color:#c6efce;}
+  .save-mode.err{border-color:#ff8a80;color:#ffcdd2;}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px 18px 90px;display:flex;flex-direction:column;gap:16px;}
+  .panel{background:var(--panel);border-radius:12px;padding:18px 20px;color:var(--dim);}
+  .panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;color:var(--dim);}
+  .muted{color:var(--dimmer);font-size:12px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  /* inventory */
+  .drop{border:2px dashed var(--blue);border-radius:12px;padding:22px;text-align:center;cursor:pointer;transition:all .15s;}
+  .drop:hover,.drop.over{background:#1a2e45;border-color:#5BA3D0;}
+  .drop b{color:#fff;font-size:15px;display:block;margin-bottom:4px;}
+  .drop input{display:none;}
+  .inv-loaded{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .inv-loaded .name{color:#fff;font-weight:700;}
+  .msg{font-size:13px;margin-top:10px;}
+  .msg.err{color:#ff8a80;}
+  /* buttons */
+  .btn{background:linear-gradient(135deg,#1F4E79,#2E75B6);color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1px solid var(--blue);color:var(--dim);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  .btn-ghost:hover{background:#1a2e45;color:#fff;}
+  .btn-ghost.danger{border-color:#7f1d1d;color:#ff8a80;}
+  .btn-ghost.danger.arm{background:#7f1d1d;color:#fff;}
+  .btn-ghost.on{background:var(--navy);color:#fff;border-color:#5BA3D0;}
+  .btn-green{background:var(--green);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;}
+  /* create run */
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--dimmer);}
+  .field input{background:var(--bg);border:1px solid var(--blue);border-radius:8px;color:#fff;padding:10px 12px;font-size:16px;width:120px;}
+  .field input.wide{width:220px;}
+  .preview{font-size:13px;color:var(--dim);margin-top:10px;min-height:18px;}
+  .preview b{color:#fff;}
+  .zero{display:inline-flex;gap:8px;align-items:center;font-size:13px;margin-top:12px;cursor:pointer;}
+  .zero input{width:16px;height:16px;accent-color:var(--blue);}
+  .cols{font-size:12px;color:var(--dimmer);margin-top:3px;}
+  /* run cards */
+  .runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}
+  .run-card{background:var(--bg);border:1px solid #23415f;border-radius:10px;padding:12px 14px;cursor:pointer;transition:border-color .15s;}
+  .run-card:hover{border-color:#5BA3D0;}
+  .run-card.active{border-color:var(--dk-green);box-shadow:0 0 0 1px var(--dk-green) inset;}
+  .run-card .t{color:#fff;font-weight:700;font-size:14px;}
+  .run-card .s{font-size:12px;color:var(--dimmer);margin-top:3px;}
+  .bar{height:6px;background:#23415f;border-radius:4px;overflow:hidden;margin-top:8px;}
+  .bar i{display:block;height:100%;background:var(--dk-green);}
+  .bar i.m{background:#e57373;float:left;}
+  .bar i.o{float:left;}
+  /* run view */
+  #runView{display:none;}
+  #runView.visible{display:block;}
+  .run-top{background:var(--panel);border-radius:12px 12px 0 0;padding:16px 20px;color:var(--dim);position:sticky;top:0;z-index:5;box-shadow:0 6px 16px rgba(0,0,0,.35);}
+  .run-top .title{color:#fff;font-size:18px;font-weight:700;}
+  .run-top .sub{font-size:12px;color:var(--dimmer);margin-top:2px;}
+  .big-bar{height:10px;background:#23415f;border-radius:6px;overflow:hidden;margin:10px 0 4px;display:flex;}
+  .big-bar i{display:block;height:100%;}
+  .big-bar .o{background:var(--dk-green);} .big-bar .m{background:#e57373;}
+  .scan{display:flex;gap:8px;margin-top:10px;}
+  .scan input{flex:1;min-width:0;background:var(--bg);border:2px solid var(--blue);border-radius:8px;color:#fff;padding:11px 14px;font-size:16px;}
+  .scan input:focus{outline:none;border-color:#5BA3D0;}
+  .scan-msg{font-size:13px;margin-top:8px;min-height:18px;}
+  .scan-msg.ok{color:#9ccc65;} .scan-msg.warn{color:#ffb74d;} .scan-msg.err{color:#ff8a80;}
+  .scan-msg button{margin-left:8px;}
+  .run-tools{background:var(--panel);padding:0 20px 14px;color:var(--dim);}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:12px;border-top:1px solid #23415f;}
+  .seg{display:inline-flex;border:1px solid var(--blue);border-radius:8px;overflow:hidden;}
+  .seg button{background:transparent;border:none;color:var(--dim);padding:8px 12px;font-size:13px;cursor:pointer;}
+  .seg button.on{background:var(--navy);color:#fff;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .chip{background:var(--bg);border:2px solid #23415f;border-radius:8px;color:var(--dimmer);padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer;min-width:40px;}
+  .chip.on{border-color:#5BA3D0;background:var(--navy);color:#fff;}
+  .tools .right{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+  .list{background:#fff;border-radius:0 0 12px 12px;overflow:hidden;box-shadow:0 4px 32px rgba(0,0,0,.4);}
+  .sec-h{background:var(--navy);color:#fff;padding:11px 16px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;}
+  .sec-h.done{background:#1a5c1a;}
+  .sec-h .cnt{margin-left:auto;font-size:13px;font-weight:600;opacity:.9;}
+  .sec-h .car{font-size:11px;opacity:.8;width:12px;}
+  .bin-h{background:#EAF4FB;color:var(--navy);padding:8px 16px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px;border-top:1px solid #c9d9e8;border-bottom:1px solid #c9d9e8;}
+  .bin-h.done{background:var(--lt-green);color:var(--green);}
+  .bin-h .cnt{margin-left:auto;font-size:12px;font-weight:600;}
+  .bin-h .mini{background:#fff;border:1px solid #9DC3E6;color:var(--navy);border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;font-weight:600;}
+  .bin-h.done .mini{display:none;}
+  .collapsed{display:none;}
+  .prow{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);}
+  .prow:nth-child(even){background:#F7FBF7;}
+  .prow .pinfo{flex:1;min-width:0;}
+  .prow .pn{font-family:Consolas,'Courier New',monospace;font-size:16px;font-weight:700;color:#1a1a1a;letter-spacing:.3px;}
+  .prow .meta{font-size:11px;color:#6b7785;margin-top:1px;}
+  .prow .qty{text-align:center;min-width:54px;}
+  .prow .qty b{display:block;font-size:18px;color:var(--navy);}
+  .prow .qty small{font-size:10px;color:#6b7785;text-transform:uppercase;}
+  .ck{width:46px;height:42px;border-radius:8px;border:2px solid #c3ccd6;background:#fff;font-size:20px;font-weight:700;color:#b0bac5;cursor:pointer;flex:none;}
+  .ck.ok:hover{border-color:var(--dk-green);}
+  .ck.miss{width:38px;font-size:16px;}
+  .ck.miss:hover{border-color:#e57373;}
+  .prow.s-ok{background:var(--lt-green)!important;}
+  .prow.s-ok .ck.ok{background:var(--dk-green);border-color:var(--dk-green);color:#fff;}
+  .prow.s-ok .pn{color:var(--green);}
+  .prow.s-miss{background:var(--lt-red)!important;}
+  .prow.s-miss .ck.miss{background:var(--red);border-color:var(--red);color:#fff;}
+  .prow.s-miss .pn{color:var(--red);}
+  .prow.extra{background:var(--orange)!important;}
+  .prow.extra .pn{color:var(--orange-t);}
+  .tag{display:inline-block;background:var(--orange-t);color:#fff;border-radius:4px;font-size:10px;padding:1px 6px;font-weight:700;margin-left:6px;vertical-align:middle;}
+  .prow.hide{display:none;}
+  .prow.flash{animation:flash 1.2s ease-out;}
+  @keyframes flash{0%{box-shadow:inset 0 0 0 4px #2E75B6;}100%{box-shadow:inset 0 0 0 0 transparent;}}
+  .addx{display:flex;gap:6px;padding:7px 12px 9px;border-bottom:1px solid var(--line);background:#fafbfc;}
+  .addx input{flex:1;min-width:0;border:1px dashed #b7c3cf;border-radius:6px;padding:6px 10px;font-size:13px;background:#fff;}
+  .addx button{border:1px solid #f0b37a;background:#fff4e8;color:var(--orange-t);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;}
+  .rmx{border:none;background:none;color:var(--orange-t);font-size:18px;cursor:pointer;padding:0 6px;}
+  .empty{padding:40px;text-align:center;color:#888;}
+  .legend{font-size:12px;color:var(--dimmer);margin-top:6px;}
+  @media (max-width:640px){
+    .app-header{padding:14px 16px;} .wrap{padding:12px 8px 80px;} .panel{padding:14px;}
+    .tools .right{margin-left:0;} .field input{width:100px;}
+    .prow{gap:7px;padding:7px 8px;} .prow .pn{font-size:15px;}
+    .run-top{padding:10px 12px;} .run-top .sub{display:none;} #btnClose{padding:5px 10px;font-size:12px;} .run-top .title{font-size:16px;}
+    .big-bar{margin:6px 0 3px;} .scan{margin-top:6px;} .scan input{padding:9px 10px;} .run-tools{padding:0 12px 12px;}
+  }
+</style>
+</head>
+<body>
+<div class="app-header">
+  <div class="logo">✅</div>
+  <div>
+    <h1>Bin Run Checklist</h1>
+    <p>Load the full inventory download, build a bin run, and check off parts shelf by shelf</p>
+  </div>
+  <div class="save-mode" id="saveMode">Connecting…</div>
+</div>
+
+<div class="wrap">
+  <!-- 1. Inventory -->
+  <div class="panel" id="invPanel">
+    <h3>1 · Inventory (full inventory download)</h3>
+    <div id="invEmpty">
+      <div class="drop" id="drop">
+        <b>📂 Drop your Tekion full inventory download here</b>
+        <span class="muted">or click to browse — .xlsx / .xls / .csv</span>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+      </div>
+    </div>
+    <div id="invLoaded" class="inv-loaded" style="display:none">
+      <div>📄 <span class="name" id="invName"></span><div class="muted" id="invStats"></div><div class="cols" id="invCols"></div></div>
+      <button class="btn-ghost" id="btnReplace" style="margin-left:auto">Load a different report</button>
+    </div>
+    <div class="msg" id="invMsg"></div>
+  </div>
+
+  <!-- 2. Create run -->
+  <div class="panel" id="createPanel">
+    <h3>2 · Create a bin run</h3>
+    <form class="row" id="runForm" autocomplete="off" style="align-items:flex-end">
+      <div class="field"><label for="rFrom">From bin</label><input id="rFrom" placeholder="210" inputmode="text"></div>
+      <div class="field"><label for="rTo">To bin</label><input id="rTo" placeholder="231" inputmode="text"></div>
+      <div class="field"><label for="rName">Name (optional)</label><input id="rName" class="wide" placeholder="Bins 210–231"></div>
+      <button class="btn" id="btnCreate" type="submit" disabled>Create run</button>
+    </form>
+    <label class="zero"><input type="checkbox" id="chkZero"> Include parts with 0 on hand</label>
+    <div class="preview" id="preview">Load the inventory file to build a run.</div>
+    <div class="legend">Use section numbers (210 → 231 takes every shelf from 210A through 231's last shelf) or exact bins (210C → 214B).</div>
+  </div>
+
+  <!-- 3. Saved runs -->
+  <div class="panel" id="runsPanel">
+    <h3>3 · Bin runs</h3>
+    <div class="runs" id="runs"></div>
+    <div class="muted" id="runsEmpty">No runs yet.</div>
+  </div>
+
+  <!-- Run view -->
+  <div id="runView">
+    <div class="run-top">
+      <div class="row">
+        <div style="flex:1;min-width:200px">
+          <div class="title" id="rvTitle"></div>
+          <div class="sub" id="rvSub"></div>
+        </div>
+        <button class="btn-ghost" id="btnClose">✕ Close run</button>
+      </div>
+      <div class="big-bar"><i class="o" id="bbO"></i><i class="m" id="bbM"></i></div>
+      <div class="muted" id="rvProg"></div>
+      <form class="scan" id="scanForm" autocomplete="off">
+        <input id="scanInput" placeholder="Scan or type a part # or bin" autocapitalize="characters" spellcheck="false">
+        <button class="btn" type="submit">Check</button>
+        <button class="btn-ghost" type="button" id="btnUndo" title="Undo last change">↶ Undo</button>
+      </form>
+      <div class="scan-msg" id="scanMsg"></div>
+    </div>
+    <div class="run-tools">
+      <div class="tools">
+        <div class="seg" id="viewSeg">
+          <button type="button" data-v="bin" class="on">By bin → shelf</button>
+          <button type="button" data-v="line">By shelf line</button>
+        </div>
+        <div class="chips" id="lineChips"></div>
+        <button class="btn-ghost" id="btnHide" type="button">Hide marked</button>
+        <div class="right">
+          <button class="btn-ghost" id="btnExpand" type="button">Expand all</button>
+          <button class="btn-green" id="btnCSV" type="button">⬇ CSV</button>
+          <button class="btn-ghost" id="btnPrint" type="button">🖨 Printable sheet</button>
+          <button class="btn-ghost danger" id="btnReset" type="button">Clear checks</button>
+          <button class="btn-ghost danger" id="btnDelete" type="button">Delete run</button>
+        </div>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════════════════════════════
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+          set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}};
+const fmtDate=t=>t?new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const newId=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Ford part-number logic — ported from BinReportAnalyzer (proven on real shelves)
+// ═══════════════════════════════════════════════════════════════════════════
+function normalizePart(part){
+  const tokens=String(part).toUpperCase().replace(/-/g,' ').trim().split(/\s+/).filter(t=>t.length>0);
+  if(!tokens.length)return '';
+  if(tokens.length===1){
+    const t=tokens[0];
+    // Tekion sometimes smashes the number together (KB3Z11404A) — split on the 4th-char-is-Z prefix rule
+    return (t.length>5&&t[3]==='Z'&&/\d/.test(t[4]))?t.slice(0,4)+' '+t.slice(4):t;
+  }
+  return tokens[0]+' '+tokens.slice(1).join('');
+}
+const compactKey=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
+const _pp=new Map();
+function parsePart(part){
+  if(_pp.has(part))return _pp.get(part);
+  let p=part.replace(/-/g,' ').trim(),tokens=p.split(/\s+/),prefix,rest,out;
+  if(tokens.length>=2){prefix=tokens[0];rest=tokens.slice(1).join('');}
+  else{
+    const raw=tokens[0]||p;
+    if(raw.length>4&&raw[3].toUpperCase()==='Z'){prefix=raw.slice(0,4);rest=raw.slice(4);}
+    else{const m=raw.match(/^([A-Z]{1,3}[0-9]{1,2}[A-Z]{1,2})(.+)$/i);if(m){prefix=m[1];rest=m[2];}else{out={prefix:raw,base:'',suffix:''};_pp.set(part,out);return out;}}
+  }
+  const sm=rest.match(/([A-Za-z]+)$/);
+  out={prefix:prefix.trim(),base:sm?rest.slice(0,sm.index).trim():rest.trim(),suffix:sm?sm[1].trim():''};
+  _pp.set(part,out);return out;
+}
+function suffixRank(s){s=s.toUpperCase().trim().replace(/(CP|PTM)$/,'');if(!s)return 0;let v=0;for(const c of s)v=v*26+(c.charCodeAt(0)-64);return v;}
+function baseDigits(b){const d=b.replace(/[A-Za-z]/g,'');return d?parseInt(d,10):0;}
+function charKey(s,lw=false){return[...s.toUpperCase()].map(c=>/\d/.test(c)?[lw?1:0,parseInt(c,10)]:[lw?0:1,c.charCodeAt(0)]);}
+function cmpArr(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){const ai=a[i]||[0,0],bi=b[i]||[0,0];if(ai[0]!==bi[0])return ai[0]-bi[0];if(ai[1]<bi[1])return-1;if(ai[1]>bi[1])return 1;}return 0;}
+function cmpPart(a,b){
+  const pa=parsePart(a),pb=parsePart(b);
+  const d=baseDigits(pa.base)-baseDigits(pb.base);if(d!==0)return d;
+  const pc=cmpArr(charKey(pa.prefix,true),charKey(pb.prefix,true));if(pc!==0)return pc;
+  const sd=suffixRank(pa.suffix)-suffixRank(pb.suffix);if(sd!==0)return sd;
+  if(pa.suffix<pb.suffix)return-1;if(pa.suffix>pb.suffix)return 1;
+  return 0;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Bin logic — [numeric section][shelf letters], e.g. 263A → section 263, shelf A
+// ═══════════════════════════════════════════════════════════════════════════
+const _bi=new Map();
+function binInfo(b){
+  if(_bi.has(b))return _bi.get(b);
+  const m=b.match(/^(\d+)[-\s]*(.*)$/);let o;
+  if(!m)o={sec:null,secStr:b,shelf:'',line:'—'};
+  else{const rest=m[2];const lm=rest.match(/^[A-Z]+/);o={sec:parseInt(m[1],10),secStr:m[1],shelf:rest,line:lm?lm[0]:(rest||'—')};}
+  _bi.set(b,o);return o;
+}
+function cmpShelf(a,b){if(a.length!==b.length)return a.length-b.length;return a<b?-1:a>b?1:0;}
+function cmpBin(a,b){
+  const A=binInfo(a),B=binInfo(b);
+  if(A.sec==null||B.sec==null){if(A.sec!=null)return -1;if(B.sec!=null)return 1;return a<b?-1:a>b?1:0;}
+  return A.sec-B.sec||cmpShelf(A.shelf,B.shelf);
+}
+function parseTok(s){
+  s=String(s||'').toUpperCase().replace(/\s+/g,'');
+  const m=s.match(/^(\d+)-?([A-Z0-9]*)$/);
+  return m?{sec:parseInt(m[1],10),shelf:m[2]||'',raw:s}:null;
+}
+function inRange(bin,f,t){
+  const bi=binInfo(bin);if(bi.sec==null)return false;
+  if(bi.sec<f.sec||bi.sec>t.sec)return false;
+  if(bi.sec===f.sec&&f.shelf&&cmpShelf(bi.shelf,f.shelf)<0)return false;
+  if(bi.sec===t.sec&&t.shelf&&cmpShelf(bi.shelf,t.shelf)>0)return false;
+  return true;
+}
+function rangeFromInputs(){
+  let f=parseTok($('rFrom').value),t=parseTok($('rTo').value||$('rFrom').value);
+  if(!f||!t)return null;
+  if(f.sec>t.sec||(f.sec===t.sec&&f.shelf&&t.shelf&&cmpShelf(f.shelf,t.shelf)>0))[f,t]=[t,f];
+  return{f,t};
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════════════════
+const prefs=LS.get('brc_prefs',{view:'bin',hideDone:false,hiddenLines:[]});
+const S={
+  inv:LS.get('brc_inv',null),            // {name,loadedAt,rows:[[bin,part,qty,status,desc]]}
+  runs:LS.get('brc_runs',[]),            // cached copy (device)
+  activeId:LS.get('brc_active',null),
+  view:prefs.view||'bin', hideDone:!!prefs.hideDone, hidden:new Set(prefs.hiddenLines||[]),
+  collapsed:new Set(), lastBin:null, undo:[], groups:[],
+};
+const savePrefs=()=>LS.set('brc_prefs',{view:S.view,hideDone:S.hideDone,hiddenLines:[...S.hidden]});
+const activeRun=()=>S.runs.find(r=>r.id===S.activeId)||null;
+let invIndex=null; // compactKey -> [bins]
+function buildInvIndex(){
+  invIndex=new Map();
+  if(!S.inv)return;
+  for(const r of S.inv.rows){const k=compactKey(r[1]);if(!invIndex.has(k))invIndex.set(k,[]);invIndex.get(k).push(r[0]);}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Storage — runs saved to the artifact database when available (shared across
+// your devices), with a copy on this device. Falls back to this device only.
+// ═══════════════════════════════════════════════════════════════════════════
+const Store={mode:'init',db:null,firstSnap:true};
+const Pend={},Flight={};
+let localTimer=null;
+function saveLocalSoon(){clearTimeout(localTimer);localTimer=setTimeout(()=>{
+  if(!LS.set('brc_runs',S.runs)&&Store.mode==='local')paintMode('err','This device is out of storage — export your runs to CSV.');
+},250);}
+function paintMode(kind,detail){
+  const el=$('saveMode');el.className='save-mode';
+  if(kind==='cloud'){el.classList.add('cloud');el.textContent='☁ Runs saved to your account';el.title='Checks sync across devices where you open this page';}
+  else if(kind==='wait'){el.textContent='☁ Loading saved runs…';}
+  else if(kind==='slow'){el.classList.add('err');el.textContent='☁ Can’t reach saved runs yet — showing this device’s copy';}
+  else if(kind==='local'){el.textContent='💾 Saved on this device only';el.title='Open this page from claude.ai to sync runs across devices';}
+  else if(kind==='err'){el.classList.add('err');el.textContent='⚠ '+(detail||'Save problem — changes kept on this device');}
+}
+async function initStore(){
+  let db=null;
+  if(window.claude&&typeof window.claude.use==='function'){try{db=await window.claude.use('db');}catch(e){db=null;}}
+  if(!db){
+    Store.mode='local';for(const k in Pend)delete Pend[k];paintMode('local');refreshAll();return;
+  }
+  Store.db=db;Store.mode='cloud';paintMode('wait');
+  const timer=setTimeout(()=>paintMode('slow'),10000);
+  db.collection('runs').onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){clearTimeout(timer);paintMode('cloud');}
+    onCloud(snap);
+  },err=>{clearTimeout(timer);paintMode('err','Sync stopped ('+(err&&err.code||'error')+') — changes kept on this device');});
+  for(const id in Pend)scheduleFlush(id,50);
+  refreshAll();
+}
+function onCloud(snap){
+  const incoming=snap.docs.filter(d=>d.exists).map(d=>{const x=JSON.parse(JSON.stringify(d.data()));x.id=d.id;x.checks=x.checks||{};x.extras=x.extras||{};return x;});
+  // first full answer: push up any runs that were only ever saved on this device
+  if(Store.firstSnap&&!snap.metadata.fromCache){
+    Store.firstSnap=false;
+    const have=new Set(incoming.map(r=>r.id));
+    for(const r of S.runs)if(r._local&&!have.has(r.id)){const c={...r};delete c._local;incoming.push(c);cloudSet(c);}
+  }
+  for(const run of incoming){const p=Pend[run.id];if(p){Object.assign(run.checks,p.checks);Object.assign(run.extras,p.extras);}}
+  const prev=activeRun();
+  S.runs=incoming.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  saveLocalSoon();renderRuns();
+  const act=activeRun();
+  if(!act){if(prev)closeRun();return;}
+  if(!prev||extrasSig(prev)!==extrasSig(act)||prev.rows.length!==act.rows.length)renderRun(true);
+  else applyStates();
+}
+const extrasSig=r=>Object.keys(r.extras||{}).filter(k=>r.extras[k]).sort().join('|');
+async function cloudSet(run){
+  if(Store.mode!=='cloud')return true;
+  const c={...run};delete c.id;delete c._local;
+  try{await Store.db.doc('runs/'+run.id).set(c);return true;}
+  catch(e){paintMode('err',e&&e.code==='quota_exceeded'?'Run storage is full — delete old runs':'Couldn’t save run ('+(e&&e.code||'error')+') — kept on this device');return false;}
+}
+function queue(runId,field,key,val){
+  const p=Pend[runId]||(Pend[runId]={checks:{},extras:{}});
+  p[field][key]=val;saveLocalSoon();scheduleFlush(runId,600);
+}
+function scheduleFlush(id,ms){const p=Pend[id];if(!p)return;clearTimeout(p.timer);p.timer=setTimeout(()=>flush(id),ms);}
+async function flush(id){
+  const p=Pend[id];if(!p)return;
+  if(Store.mode==='init'){scheduleFlush(id,1000);return;}
+  if(Store.mode==='local'){delete Pend[id];return;}
+  if(Flight[id]){scheduleFlush(id,400);return;}
+  const body={};
+  if(Object.keys(p.checks).length)body.checks=p.checks;
+  if(Object.keys(p.extras).length)body.extras=p.extras;
+  delete Pend[id];
+  if(!Object.keys(body).length)return;
+  Flight[id]=true;
+  try{await Store.db.doc('runs/'+id).update(body);}
+  catch(e){
+    const q=Pend[id]||(Pend[id]={checks:{},extras:{}});
+    for(const f of ['checks','extras'])if(body[f])for(const k in body[f])if(!(k in q[f]))q[f][k]=body[f][k];
+    if(!e||e.code==='unavailable'||e.code==='resource_exhausted')scheduleFlush(id,1500+Math.random()*1500);
+    else paintMode('err','Couldn’t sync checks ('+e.code+') — kept on this device');
+  }finally{Flight[id]=false;}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Inventory load
+// ═══════════════════════════════════════════════════════════════════════════
+const drop=$('drop'),fileInput=$('fileInput');
+drop.addEventListener('click',()=>fileInput.click());
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0]);fileInput.value='';});
+$('btnReplace').addEventListener('click',()=>fileInput.click());
+function invMsg(t,err){const m=$('invMsg');m.textContent=t||'';m.className='msg'+(err?' err':'');}
+
+// Column detection ported from the Base Number Locator: reads what's IN each column
+// (Ford part numbers, 263A-style bins), helped by header names, and uses whichever
+// sheet holds the most Ford part numbers.
+const FIELDS=[
+  {k:'bin',   keys:['BINNUMBER','BIN','BINLOCATION','BINNO','BINLOC','LOCATION','BINLOCATIONS']},
+  {k:'part',  keys:['PARTNUMBER','PARTNO','PARTNUM','PART','PN','PARTS']},
+  {k:'onHand',keys:['ONHANDQUANTITY','ONHANDQTY','ONHAND','QOH','QTYONHAND','SYSTEMQTY','QTY','QUANTITY']},
+];
+const normH=h=>String(h??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function headerScore(h,k){
+  const n=normH(h);if(!n)return 0;
+  if(FIELDS.find(f=>f.k===k).keys.includes(n))return 2;
+  if(k==='bin'&&(n.includes('BIN')||n.includes('LOC')))return 1;
+  if(k==='part'&&n.includes('PART')&&!/DESC|NAME|TYPE|CLASS|SOURCE|STATUS/.test(n))return 1;
+  if(k==='onHand'&&(n.includes('ONHAND')||n.includes('QOH')))return 1;
+  if(k==='onHand'&&/QTY|QUANTITY|AVAIL/.test(n)&&!/ORDER|SALE|SOLD|YTD|MONTH|MIN|MAX|COUNT|BACK/.test(n))return .5;
+  return 0;
+}
+const looksFordPN=v=>{const c=String(v).toUpperCase().replace(/[\s-]/g,'');return c.length>5&&/^[A-Z0-9]{3}Z\d/.test(c);};
+const looksPartish=v=>{const c=String(v).toUpperCase().replace(/[\s-]/g,'');return c.length>=5&&/\d/.test(c)&&/[A-Z]/.test(c);};
+const looksBin=v=>{const c=String(v).toUpperCase().replace(/\s+/g,'');return c.length>1&&c.length<=8&&/\d/.test(c)&&/[A-Z]/.test(c)&&/^[A-Z0-9\-\.\/]+$/.test(c)&&!looksFordPN(c);};
+const looksQty=v=>{if(v===''||v==null)return false;const n=Number(String(v).replace(/,/g,''));return Number.isFinite(n)&&Number.isInteger(n)&&n>=-9999&&n<100000;};
+function analyzeSheet(aoa){
+  let hdr=-1;
+  for(let i=0;i<Math.min(aoa.length,40);i++){
+    const r=aoa[i]||[];
+    const hasPart=r.some(h=>headerScore(h,'part')),hasBin=r.some(h=>headerScore(h,'bin'));
+    if(hasPart&&hasBin){hdr=i;break;}
+    if(hdr<0&&(hasPart||hasBin))hdr=i;
+  }
+  const start=hdr+1;
+  const sample=aoa.slice(Math.max(0,start),start+600).filter(r=>r&&r.some(v=>String(v).trim()!==''));
+  const width=Math.max(0,...sample.map(r=>r.length),hdr>=0?(aoa[hdr]||[]).length:0);
+  const cols=[];
+  for(let c=0;c<width;c++){
+    const vals=sample.map(r=>r[c]).filter(v=>String(v??'').trim()!=='');
+    const n=vals.length||1;
+    cols.push({c,head:hdr>=0?(aoa[hdr]||[])[c]:'',ford:vals.filter(looksFordPN).length/n,partish:vals.filter(looksPartish).length/n,
+      bin:vals.filter(looksBin).length/n,qty:vals.filter(looksQty).length/n,filled:vals.length/(sample.length||1)});
+  }
+  const pick=(k,scoreFn,exclude)=>{let best=-1,bs=0;for(const col of cols){if(exclude.includes(col.c))continue;
+    const sc=scoreFn(col)+(headerScore(col.head,k)?.5*headerScore(col.head,k):0);if(sc>bs){bs=sc;best=col.c;}}return best;};
+  const part=pick('part',c=>c.ford*2+c.partish*.5,[]);
+  const bin=pick('bin',c=>c.bin*c.filled,[part]);
+  let onHand=-1;
+  if(hdr>=0){let bs=0;for(const col of cols){if(col.c===part||col.c===bin)continue;const sc=headerScore(col.head,'onHand');if(sc>bs&&col.qty>.5){bs=sc;onHand=col.c;}}}
+  else{const q=cols.find(col=>col.c!==part&&col.c!==bin&&col.qty>.9);if(q)onHand=q.c;}
+  // optional extras, by header name only
+  const H=hdr>=0?(aoa[hdr]||[]).map(normH):[];
+  const used=[part,bin,onHand];
+  const byHead=re=>H.findIndex((h,i)=>!used.includes(i)&&re.test(h));
+  const status=byHead(/^STOCKINGSTATUS$|STOCKING|^STATUS$/);
+  const desc=byHead(/DESC/);
+  const quality=(part>=0?cols[part].ford:0)*sample.length;
+  return {hdr,map:{bin,part,onHand,status,desc},quality};
+}
+function colLetter(i){let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+
+function handleFile(file){
+  if(typeof XLSX==='undefined'){invMsg('❌ The spreadsheet reader didn’t load — check your connection and reload the page.',true);return;}
+  invMsg(`Reading ${file.name}…`);
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      let best=null;
+      for(const n of wb.SheetNames){
+        const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true,blankrows:false});
+        const a=analyzeSheet(aoa);
+        if(!best||a.quality>best.a.quality)best={n,aoa,a};
+      }
+      const {rows,cols}=buildRows(best.aoa,best.a,best.n);
+      S.inv={name:file.name,loadedAt:Date.now(),rows,cols};
+      buildInvIndex();
+      const stored=LS.set('brc_inv',S.inv);
+      renderInv();updatePreview();
+      invMsg(stored?'':'Loaded, but this file is too big to remember on this device — you’ll need to load it again next visit. Runs you create are still saved.',!stored);
+    }catch(err){invMsg('❌ '+err.message,true);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+function buildRows(aoa,a,sheet){
+  const m=a.map;
+  if(m.bin<0||m.part<0)throw new Error('Couldn’t find a bin column and a part number column in this file.');
+  const H=a.hdr>=0?(aoa[a.hdr]||[]):[];
+  const first=aoa.findIndex(x=>x&&x.some(v=>String(v).trim()!==''));
+  const out=[];
+  for(let i=Math.max(0,a.hdr+1);i<aoa.length;i++){
+    const r=aoa[i]||[];
+    const bin=String(r[m.bin]??'').toUpperCase().trim().replace(/\s+/g,'');
+    const raw=String(r[m.part]??'').trim();
+    if(!bin||!raw)continue;
+    if(a.hdr<0&&i===first&&!looksPartish(raw))continue; // unlabeled header row
+    let q='';
+    if(m.onHand>=0){const v=r[m.onHand];const n=Number(String(v??'').replace(/,/g,'').trim());q=(String(v??'').trim()!==''&&Number.isFinite(n))?n:String(v??'').trim();}
+    out.push([bin,normalizePart(raw),q,m.status>=0?String(r[m.status]??'').trim():'',m.desc>=0?String(r[m.desc]??'').trim():'']);
+  }
+  if(!out.length)throw new Error('No rows with both a bin and a part number were found in this file.');
+  const d=(k,lab)=>m[k]>=0?`${lab} = col ${colLetter(m[k])}${H[m[k]]!==undefined&&String(H[m[k]]).trim()?' “'+String(H[m[k]]).trim()+'”':''}`:`${lab} = not found`;
+  const cols=[d('bin','Bin'),d('part','Part'),d('onHand','On hand')].join(', ')+` (sheet “${sheet}”)`;
+  return {rows:out,cols};
+}
+function renderInv(){
+  const has=!!S.inv;
+  $('invEmpty').style.display=has?'none':'block';
+  $('invLoaded').style.display=has?'flex':'none';
+  if(has){
+    const bins=new Set(S.inv.rows.map(r=>r[0]));
+    const secs=[...new Set(S.inv.rows.map(r=>binInfo(r[0]).sec).filter(s=>s!=null))].sort((a,b)=>a-b);
+    $('invName').textContent=S.inv.name;
+    $('invStats').textContent=`${S.inv.rows.length.toLocaleString()} part rows · ${bins.size.toLocaleString()} bins`+
+      (secs.length?` · sections ${secs[0]}–${secs[secs.length-1]}`:'')+` · loaded ${fmtDate(S.inv.loadedAt)}`;
+    $('invCols').textContent=S.inv.cols?'Read: '+S.inv.cols:'';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Create run
+// ═══════════════════════════════════════════════════════════════════════════
+['rFrom','rTo'].forEach(id=>$(id).addEventListener('input',updatePreview));
+$('chkZero').addEventListener('change',updatePreview);
+const isZero=r=>typeof r[2]==='number'&&r[2]<=0;
+function runRowsFor(rg,all){
+  const inclZero=$('chkZero').checked;
+  return S.inv.rows.filter(r=>inRange(r[0],rg.f,rg.t)&&(all||inclZero||!isZero(r)))
+    .map(r=>r.slice())
+    .sort((a,b)=>cmpBin(a[0],b[0])||cmpPart(a[1],b[1]));
+}
+function updatePreview(){
+  const p=$('preview'),btn=$('btnCreate');btn.disabled=true;
+  if(!S.inv){p.textContent='Load the inventory file to build a run.';return;}
+  const rg=rangeFromInputs();
+  if(!rg){p.textContent=$('rFrom').value?'Enter bins like 210 or 210A.':'Enter a starting and ending bin.';return;}
+  const rows=runRowsFor(rg);
+  const bins=new Set(rows.map(r=>r[0])),secs=new Set(rows.map(r=>binInfo(r[0]).sec));
+  if(!rows.length){p.innerHTML=`No parts in the file fall between <b>${esc(rg.f.raw)}</b> and <b>${esc(rg.t.raw)}</b>.`;return;}
+  const lines=[...new Set(rows.map(r=>binInfo(r[0]).line))].sort(cmpShelf);
+  const zeros=runRowsFor(rg,true).filter(isZero).length;
+  const zNote=zeros?($('chkZero').checked?` · includes ${zeros.toLocaleString()} at 0 on hand`:` · ${zeros.toLocaleString()} at 0 on hand left out`):'';
+  p.innerHTML=`<b>${secs.size}</b> section${secs.size!==1?'s':''} · <b>${bins.size}</b> bins · <b>${rows.length.toLocaleString()}</b> parts · shelves ${esc(lines.join(', '))}${zNote}`;
+  $('rName').placeholder=defaultName(rg);
+  btn.disabled=false;
+}
+const defaultName=rg=>rg.f.raw===rg.t.raw?`Bin ${rg.f.raw}`:`Bins ${rg.f.raw}–${rg.t.raw}`;
+$('runForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const rg=rangeFromInputs();if(!rg||!S.inv)return;
+  const rows=runRowsFor(rg);if(!rows.length)return;
+  const run={id:newId(),name:$('rName').value.trim()||defaultName(rg),from:rg.f.raw,to:rg.t.raw,createdAt:Date.now(),
+             invName:S.inv.name,invAt:S.inv.loadedAt,rows,checks:{},extras:{}};
+  if(Store.mode==='cloud'&&JSON.stringify(run).length>180000){
+    $('preview').innerHTML=`<span style="color:#ff8a80">That run is too big to sync (${rows.length.toLocaleString()} parts). Split it into two smaller runs.</span>`;return;
+  }
+  if(Store.mode!=='cloud')run._local=true;
+  S.runs.unshift(run);saveLocalSoon();
+  $('rName').value='';
+  openRun(run.id);
+  await cloudSet(run);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Runs list
+// ═══════════════════════════════════════════════════════════════════════════
+function tally(run,filter){
+  let total=0,ok=0,miss=0;
+  run.rows.forEach((r,i)=>{if(filter&&!filter(r))return;total++;const c=run.checks[i];if(c&&c.s==='ok')ok++;else if(c&&c.s==='miss')miss++;});
+  return{total,ok,miss};
+}
+function renderRuns(){
+  const el=$('runs');
+  $('runsEmpty').style.display=S.runs.length?'none':'block';
+  el.innerHTML=S.runs.map(r=>{
+    const t=tally(r),pct=t.total?Math.round((t.ok+t.miss)/t.total*100):0;
+    const extras=Object.values(r.extras||{}).filter(Boolean).length;
+    return `<div class="run-card${r.id===S.activeId?' active':''}" data-id="${esc(r.id)}">
+      <div class="t">${esc(r.name)}</div>
+      <div class="s">${esc(r.from)} → ${esc(r.to)} · ${t.total} parts · ${fmtDate(r.createdAt)}</div>
+      <div class="bar"><i class="o" style="width:${t.total?t.ok/t.total*100:0}%"></i><i class="m" style="width:${t.total?t.miss/t.total*100:0}%"></i></div>
+      <div class="s">${pct}% marked · ${t.ok} ✓ · ${t.miss} ✗${extras?` · ${extras} extra`:''}</div>
+    </div>`;}).join('');
+}
+$('runs').addEventListener('click',e=>{const c=e.target.closest('.run-card');if(c)openRun(c.dataset.id);});
+function openRun(id){
+  S.activeId=id;LS.set('brc_active',id);S.collapsed.clear();S.undo=[];S.lastBin=null;
+  renderRuns();renderRun();
+  $('runView').classList.add('visible');
+  $('scanMsg').textContent='';
+  $('runView').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function closeRun(){S.activeId=null;LS.set('brc_active',null);$('runView').classList.remove('visible');renderRuns();}
+$('btnClose').addEventListener('click',closeRun);
+
+// two-tap confirm for destructive buttons (dialogs are blocked in the page frame)
+function armed(btn,label,fn){
+  if(btn.classList.contains('arm')){btn.classList.remove('arm');btn.textContent=btn.dataset.label;clearTimeout(btn._t);fn();return;}
+  btn.dataset.label=btn.dataset.label||btn.textContent;btn.classList.add('arm');btn.textContent=label;
+  btn._t=setTimeout(()=>{btn.classList.remove('arm');btn.textContent=btn.dataset.label;},3500);
+}
+$('btnDelete').addEventListener('click',function(){armed(this,'Tap again to delete',async()=>{
+  const id=S.activeId;S.runs=S.runs.filter(r=>r.id!==id);delete Pend[id];saveLocalSoon();closeRun();
+  if(Store.mode==='cloud'){try{await Store.db.doc('runs/'+id).delete();}catch(e){paintMode('err','Couldn’t delete run from your account');}}
+});});
+$('btnReset').addEventListener('click',function(){armed(this,'Tap again to clear all',()=>{
+  const run=activeRun();if(!run)return;
+  for(const k of Object.keys(run.checks))if(run.checks[k]){run.checks[k]=null;queue(run.id,'checks',k,null);}
+  S.undo=[];applyStates();renderRuns();
+});});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Run view
+// ═══════════════════════════════════════════════════════════════════════════
+const lineOk=bin=>!S.hidden.has(binInfo(bin).line);
+function renderRun(keepScroll){
+  const run=activeRun();if(!run)return;
+  $('rvTitle').textContent=run.name;
+  $('rvSub').textContent=`${run.from} → ${run.to} · from ${run.invName||'inventory file'} (${fmtDate(run.invAt)}) · created ${fmtDate(run.createdAt)}`;
+  // view toggle + shelf chips
+  document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+  const lines=[...new Set(run.rows.map(r=>binInfo(r[0]).line))].sort(cmpShelf);
+  $('lineChips').innerHTML=lines.length>1?'<span class="muted">Shelves:</span>'+lines.map(l=>`<button type="button" class="chip${S.hidden.has(l)?'':' on'}" data-l="${esc(l)}">${esc(l)}</button>`).join(''):'';
+  $('btnHide').classList.toggle('on',S.hideDone);
+  $('btnExpand').textContent=S.collapsed.size?'Expand all':'Collapse all';
+  $('btnHide').textContent=S.hideDone?'Showing unmarked only':'Hide marked';
+
+  // items
+  const items=[];
+  run.rows.forEach((r,i)=>{if(lineOk(r[0]))items.push({k:'r'+i,i,bin:r[0],part:r[1],qty:r[2],st:r[3],desc:r[4]});});
+  for(const [xid,x] of Object.entries(run.extras||{}))if(x&&lineOk(x.bin))items.push({k:'x'+xid,xid,bin:x.bin,part:x.part,extra:true,t:x.t});
+  // group: level 1 = section (bin view) or shelf line (line view); level 2 = bin
+  const g1=new Map();
+  for(const it of items){
+    const bi=binInfo(it.bin);
+    const k1=S.view==='bin'?bi.secStr:bi.line;
+    if(!g1.has(k1))g1.set(k1,new Map());
+    const g2=g1.get(k1);if(!g2.has(it.bin))g2.set(it.bin,[]);g2.get(it.bin).push(it);
+  }
+  const k1s=[...g1.keys()].sort(S.view==='bin'?((a,b)=>(+a)-(+b)||(a<b?-1:1)):cmpShelf);
+  S.groups=[];
+  let html='';
+  for(const k1 of k1s){
+    const g2=g1.get(k1);const bins=[...g2.keys()].sort(cmpBin);
+    const gid1='g1-'+k1;const idx1=[];
+    const col=S.collapsed.has(gid1);
+    let inner='';
+    for(const bin of bins){
+      const its=g2.get(bin).sort((a,b)=>(a.extra-b.extra)||(a.extra?a.t-b.t:a.i-b.i));
+      const gid2='g2-'+bin;const idx2=its.filter(x=>!x.extra).map(x=>x.i);idx1.push(...idx2);
+      S.groups.push({gid:gid2,idx:idx2,level:2});
+      inner+=`<div class="bin-h" id="${esc(gid2)}"><span>${S.view==='bin'?'Shelf ':'Bin '}${esc(bin)}</span>
+        <button type="button" class="mini" data-act="rest" data-bin="${esc(bin)}">Mark rest ✓</button><span class="cnt"></span></div>`;
+      for(const it of its)inner+=rowHtml(it);
+      inner+=`<form class="addx" data-bin="${esc(bin)}"><input placeholder="Part on ${esc(bin)} not on the report" spellcheck="false" autocapitalize="characters"><button type="submit">+ Extra</button></form>`;
+    }
+    S.groups.push({gid:gid1,idx:idx1,level:1});
+    const label=S.view==='bin'?`BIN ${esc(k1)}`:`SHELF LINE ${esc(k1)}`;
+    html+=`<div class="sec-h" id="${esc(gid1)}" data-gid="${esc(gid1)}"><span class="car">${col?'▶':'▼'}</span><span>${label}</span><span class="muted" style="color:#c9dcef">${bins.length} ${S.view==='bin'?(bins.length!==1?'shelves':'shelf'):(bins.length!==1?'bins':'bin')}</span><span class="cnt"></span></div>
+      <div class="sec-b${col?' collapsed':''}" data-for="${esc(gid1)}">${inner}</div>`;
+  }
+  const y=window.scrollY;
+  $('list').innerHTML=html||'<div class="empty">No parts on the selected shelves.</div>';
+  if(keepScroll)window.scrollTo(0,y);
+  applyStates();
+}
+function rowHtml(it){
+  if(it.extra)return `<div class="prow extra" data-k="${it.k}"><div style="width:46px;text-align:center;font-size:18px">＋</div>
+    <div class="pinfo"><div class="pn">${esc(it.part)}<span class="tag">EXTRA</span></div><div class="meta">Not in the inventory file for ${esc(it.bin)} · added ${fmtDate(it.t)}</div></div>
+    <button type="button" class="rmx" data-act="rmx" data-x="${esc(it.xid)}" title="Remove">✕</button></div>`;
+  const meta=[it.st,it.desc].filter(Boolean).map(esc).join(' · ');
+  return `<div class="prow" data-k="${it.k}" data-i="${it.i}">
+    <button type="button" class="ck ok" data-act="ok" title="Found">✓</button>
+    <div class="pinfo"><div class="pn">${esc(it.part)}</div>${meta?`<div class="meta">${meta}</div>`:''}</div>
+    <div class="qty"><b>${esc(it.qty)}</b><small>on hand</small></div>
+    <button type="button" class="ck miss" data-act="miss" title="Not found">✗</button></div>`;
+}
+function applyStates(){
+  const run=activeRun();if(!run)return;
+  document.querySelectorAll('#list .prow[data-i]').forEach(el=>{
+    const c=run.checks[el.dataset.i];const s=c&&c.s;
+    el.classList.toggle('s-ok',s==='ok');el.classList.toggle('s-miss',s==='miss');
+    el.classList.toggle('hide',S.hideDone&&!!s);
+  });
+  for(const g of S.groups){
+    const el=document.getElementById(g.gid);if(!el)continue;
+    let ok=0,miss=0;for(const i of g.idx){const c=run.checks[i];if(c&&c.s==='ok')ok++;else if(c&&c.s==='miss')miss++;}
+    const n=g.idx.length,done=n>0&&ok+miss===n;
+    el.classList.toggle('done',done);
+    el.querySelector('.cnt').textContent=n?`${ok+miss}/${n} marked${miss?` · ${miss} ✗`:''}${done?' ✓':''}`:'extras only';
+  }
+  const t=tally(run,r=>lineOk(r[0]));
+  $('bbO').style.width=(t.total?t.ok/t.total*100:0)+'%';$('bbM').style.width=(t.total?t.miss/t.total*100:0)+'%';
+  const extras=Object.values(run.extras||{}).filter(Boolean).length;
+  $('rvProg').textContent=`${t.ok+t.miss} of ${t.total} parts marked · ${t.ok} found · ${t.miss} not found · ${t.total-t.ok-t.miss} left`+
+    (extras?` · ${extras} extra`:'')+(S.hidden.size?' (selected shelves only)':'');
+  $('btnUndo').disabled=!S.undo.length;
+}
+function setCheck(run,i,s,record=true){
+  const prev=run.checks[i]||null;
+  const val=s?{s,t:Date.now()}:null;
+  if(record)S.undo.push({run:run.id,i,prev});
+  if(S.undo.length>200)S.undo.shift();
+  run.checks[i]=val;queue(run.id,'checks',String(i),val);
+  S.lastBin=run.rows[i][0];
+}
+let runsCardTimer=null;
+function after(){applyStates();clearTimeout(runsCardTimer);runsCardTimer=setTimeout(renderRuns,400);}
+
+$('list').addEventListener('click',e=>{
+  const run=activeRun();if(!run)return;
+  const sec=e.target.closest('.sec-h');
+  if(sec){const gid=sec.dataset.gid;const b=document.querySelector(`.sec-b[data-for="${CSS.escape(gid)}"]`);
+    const col=!S.collapsed.has(gid);col?S.collapsed.add(gid):S.collapsed.delete(gid);
+    b.classList.toggle('collapsed',col);sec.querySelector('.car').textContent=col?'▶':'▼';return;}
+  const btn=e.target.closest('[data-act]');if(!btn)return;
+  const act=btn.dataset.act;
+  if(act==='ok'||act==='miss'){
+    const i=+btn.closest('.prow').dataset.i;const cur=run.checks[i]&&run.checks[i].s;
+    setCheck(run,i,cur===act?null:act);after();
+  }else if(act==='rest'){
+    const bin=btn.dataset.bin;let n=0;
+    run.rows.forEach((r,i)=>{if(r[0]===bin&&!(run.checks[i]&&run.checks[i].s)){setCheck(run,i,'ok');n++;}});
+    if(n)S.undo.push({batch:n});
+    after();
+  }else if(act==='rmx'){
+    const x=btn.dataset.x;run.extras[x]=null;queue(run.id,'extras',x,null);renderRun(true);renderRuns();
+  }
+});
+$('list').addEventListener('submit',e=>{
+  const f=e.target.closest('.addx');if(!f)return;e.preventDefault();
+  const inp=f.querySelector('input');const part=normalizePart(inp.value);if(!part)return;
+  addExtra(activeRun(),f.dataset.bin,part);
+});
+function addExtra(run,bin,part){
+  if(!run)return;
+  const xid='x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const val={bin,part,t:Date.now()};
+  run.extras[xid]=val;queue(run.id,'extras',xid,val);S.lastBin=bin;
+  renderRun(true);renderRuns();
+  const el=document.querySelector(`.prow[data-k="x${CSS.escape(xid)}"]`);if(el){el.classList.add('flash');}
+  scanMsg(`＋ Added ${part} to ${bin} as an extra (not on report).`,'warn');
+}
+
+// view / filter tools
+$('viewSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.view=b.dataset.v;S.collapsed.clear();savePrefs();renderRun();});
+$('lineChips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const l=c.dataset.l;
+  S.hidden.has(l)?S.hidden.delete(l):S.hidden.add(l);savePrefs();renderRun(true);});
+$('btnHide').addEventListener('click',()=>{S.hideDone=!S.hideDone;savePrefs();renderRun(true);});
+$('btnExpand').addEventListener('click',()=>{
+  const anyOpen=document.querySelectorAll('.sec-b:not(.collapsed)').length>0;
+  document.querySelectorAll('.sec-h').forEach(h=>{const gid=h.dataset.gid;anyOpen?S.collapsed.add(gid):S.collapsed.delete(gid);});
+  renderRun(true);
+});
+$('btnUndo').addEventListener('click',()=>{
+  const run=activeRun();if(!run||!S.undo.length)return;
+  let u=S.undo.pop();let n=1;
+  if(u.batch){n=u.batch;u=null;}
+  for(let k=0;k<n;k++){
+    const x=u||S.undo.pop();u=null;if(!x)break;
+    if(x.run!==run.id)continue;
+    run.checks[x.i]=x.prev;queue(run.id,'checks',String(x.i),x.prev);
+  }
+  after();scanMsg('↶ Undone.','warn');
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Scan / type box (works with the TC58 DataWedge keystroke + Enter)
+// ═══════════════════════════════════════════════════════════════════════════
+function scanMsg(html,cls){const m=$('scanMsg');m.innerHTML=html;m.className='scan-msg'+(cls?' '+cls:'');}
+$('scanForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const run=activeRun();const raw=$('scanInput').value.trim();$('scanInput').value='';
+  if(!run||!raw)return;
+  const key=compactKey(raw);
+  // a bin label? jump to it
+  const binHit=[...new Set(run.rows.map(r=>r[0]))].find(b=>compactKey(b)===key);
+  if(binHit){
+    S.lastBin=binHit;
+    if(!lineOk(binHit)){S.hidden.delete(binInfo(binHit).line);savePrefs();}
+    const gid1='g1-'+(S.view==='bin'?binInfo(binHit).secStr:binInfo(binHit).line);
+    if(S.collapsed.has(gid1)||!document.getElementById('g2-'+binHit)){S.collapsed.delete(gid1);renderRun(true);}
+    const h=document.getElementById('g2-'+binHit);if(h)h.scrollIntoView({behavior:'smooth',block:'center'});
+    const n=run.rows.filter(r=>r[0]===binHit).length;
+    scanMsg(`📍 Now in <b>${esc(binHit)}</b> — ${n} part${n!==1?'s':''} expected. Scan parts.`,'ok');return;
+  }
+  const hits=[];run.rows.forEach((r,i)=>{if(compactKey(r[1])===key)hits.push(i);});
+  if(hits.length){
+    // prefer an unmarked hit in the bin you're working, then any unmarked hit
+    const open=hits.filter(i=>!(run.checks[i]&&run.checks[i].s));
+    const pick=open.find(i=>run.rows[i][0]===S.lastBin)??open[0];
+    if(pick===undefined){
+      scanMsg(`Already marked: <b>${esc(run.rows[hits[0]][1])}</b> in ${esc([...new Set(hits.map(i=>run.rows[i][0]))].join(', '))}.`,'warn');
+      flashRow(hits[0]);return;
+    }
+    if(!lineOk(run.rows[pick][0])){S.hidden.delete(binInfo(run.rows[pick][0]).line);savePrefs();}
+    setCheck(run,pick,'ok');
+    const others=hits.filter(i=>i!==pick).map(i=>run.rows[i][0]);
+    const r=run.rows[pick];
+    const gid1='g1-'+(S.view==='bin'?binInfo(r[0]).secStr:binInfo(r[0]).line);
+    if(S.collapsed.has(gid1)||S.hideDone){S.collapsed.delete(gid1);renderRun(true);}else after();
+    renderRuns();
+    scanMsg(`✓ <b>${esc(r[1])}</b> found in <b>${esc(r[0])}</b> · ${esc(r[2])} on hand`+(others.length?` <span class="muted">(also listed in ${esc([...new Set(others)].join(', '))})</span>`:''),'ok');
+    flashRow(pick);return;
+  }
+  // not on this run
+  const part=normalizePart(raw);
+  const elsewhere=invIndex&&invIndex.get(key);
+  const addBtn=S.lastBin?`<button type="button" class="btn-ghost" id="btnAddScan">+ Add to ${esc(S.lastBin)} as extra</button>`:'';
+  if(elsewhere&&elsewhere.length)scanMsg(`⚠ <b>${esc(part)}</b> isn’t on this run. The inventory file has it in <b>${esc([...new Set(elsewhere)].slice(0,8).join(', '))}</b>.${addBtn}`,'warn');
+  else scanMsg(`✗ <b>${esc(part)}</b> isn’t in the inventory file${S.inv?'':' for this run'}.${addBtn}`,'err');
+  const b=$('btnAddScan');if(b)b.addEventListener('click',()=>addExtra(run,S.lastBin,part));
+});
+function flashRow(i){
+  const el=document.querySelector(`.prow[data-i="${i}"]`);if(!el)return;
+  el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+  el.scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Export — CSV and a printable sheet
+// ═══════════════════════════════════════════════════════════════════════════
+let dlNs;
+async function getDownloads(){
+  if(dlNs!==undefined)return dlNs;
+  dlNs=null;
+  if(window.claude&&typeof window.claude.use==='function'){try{dlNs=await window.claude.use('downloads');}catch(e){dlNs=null;}}
+  return dlNs;
+}
+const inClaude=()=>!!(window.claude&&typeof window.claude.use==='function');
+async function saveFile(filename,data,mime){
+  const dl=await getDownloads();
+  if(dl){
+    try{await dl.save({filename,data});return;}
+    catch(e){scanMsg(e&&e.code==='declined'?'Download cancelled.':'Couldn’t save the file here ('+(e&&e.code||'error')+').','warn');return;}
+  }
+  if(inClaude()){scanMsg('Downloads aren’t available in this view — open the page from claude.ai.','warn');return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=filename;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+const fileBase=run=>('bin_run_'+run.from+'-'+run.to).replace(/[^A-Za-z0-9_-]/g,'_');
+function exportRows(run){
+  const out=[];
+  run.rows.forEach((r,i)=>{if(!lineOk(r[0]))return;const c=run.checks[i];
+    out.push({bin:r[0],part:r[1],qty:r[2],st:r[3],desc:r[4],res:c&&c.s==='ok'?'FOUND':c&&c.s==='miss'?'NOT FOUND':'',t:c?c.t:null,extra:false});});
+  for(const x of Object.values(run.extras||{}))if(x&&lineOk(x.bin))out.push({bin:x.bin,part:x.part,qty:'',st:'',desc:'',res:'EXTRA - NOT ON REPORT',t:x.t,extra:true});
+  return out.sort((a,b)=>cmpBin(a.bin,b.bin)||(a.extra-b.extra)||cmpPart(a.part,b.part));
+}
+$('btnCSV').addEventListener('click',()=>{
+  const run=activeRun();if(!run)return;
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const lines=[['RUN','SECTION','SHELF','BIN','PART NUMBER','ON HAND','STOCKING STATUS','RESULT','MARKED AT'].map(q).join(',')];
+  for(const r of exportRows(run)){const bi=binInfo(r.bin);
+    lines.push([run.name,bi.secStr,bi.shelf,r.bin,r.part,r.qty,r.st,r.res,r.t?new Date(r.t).toLocaleString():''].map(q).join(','));}
+  saveFile(fileBase(run)+'.csv','﻿'+lines.join('\r\n'),'text/csv');
+});
+$('btnPrint').addEventListener('click',async()=>{
+  const run=activeRun();if(!run)return;
+  const html=printableHtml(run);
+  if(inClaude()){await saveFile(fileBase(run)+'_sheet.html',html,'text/html');scanMsg('Open the downloaded sheet and print it from your browser.','ok');return;}
+  const fr=document.createElement('iframe');fr.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  document.body.appendChild(fr);fr.srcdoc=html;
+  fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(e){}setTimeout(()=>fr.remove(),2000);};
+});
+function printableHtml(run){
+  // Compact sheet: two columns, one line per part, no blank rows, minimal headers.
+  const rows=exportRows(run);
+  const by=new Map();for(const r of rows){if(!by.has(r.bin))by.set(r.bin,[]);by.get(r.bin).push(r);}
+  let body='',lastSec=null;
+  for(const bin of [...by.keys()].sort(cmpBin)){
+    const sec=binInfo(bin).secStr,list=by.get(bin);
+    const n=list.filter(r=>!r.extra).length;
+    body+=`<div class="b${lastSec!==null&&sec!==lastSec?' ns':''}"><span>${esc(bin)}</span><small>${n}</small></div>`;
+    lastSec=sec;
+    for(const r of list){
+      const box=r.extra?'+':r.res==='FOUND'?'☑':r.res==='NOT FOUND'?'☒':'☐';
+      body+=`<div class="r${r.extra?' x':''}${r.res==='NOT FOUND'?' m':''}"><i>${box}</i><b>${esc(r.part)}${r.extra?' <em>extra</em>':''}</b><span>${esc(r.qty)}</span><u></u></div>`;
+    }
+  }
+  const t=tally(run,r=>lineOk(r[0]));
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(run.name)} — Bin Run Sheet</title><style>
+    @page{size:letter;margin:.3in}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Arial,sans-serif;color:#000;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .hd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #000;padding-bottom:2px;margin-bottom:3px;font-size:8pt}
+    .hd h1{font-size:11pt}
+    .cols{column-count:2;column-gap:.18in;column-rule:1px solid #bbb}
+    .lg{display:grid;grid-template-columns:14px 1fr 30px 46px;font-size:7pt;color:#444;border-bottom:1px solid #000;break-after:avoid}
+    .lg span,.r span{text-align:center}
+    .b{display:flex;justify-content:space-between;background:#dde7f0;font-weight:700;padding:0 3px;break-after:avoid;break-inside:avoid;line-height:1.35}
+    .b small{font-weight:400;font-size:7.5pt}
+    .b.ns{border-top:1.5px solid #000}
+    .r{display:grid;grid-template-columns:14px 1fr 30px 46px;align-items:center;border-bottom:.5px solid #ccc;line-height:1.3;break-inside:avoid}
+    .r i{font-style:normal;text-align:center}
+    .r b{font-family:Consolas,'Courier New',monospace;font-size:9.5pt}
+    .r u{border-bottom:.5px solid #888;height:.85em;margin:0 4px}
+    .r.x{background:#ffe8cc}.r.m b{text-decoration:line-through}
+    .r em{font-family:Arial;font-style:normal;font-size:7pt;font-weight:400}
+    .ft{margin-top:4px;font-size:8pt}
+    /* blank write-in page */
+    .blankpg{break-before:page}
+    .bl{height:10.05in;column-fill:auto;overflow:hidden}
+    .blk{break-inside:avoid}
+    .blk .b{justify-content:flex-start;gap:4px}
+    .blk .b em{font-style:normal;display:inline-block;width:1.1in;border-bottom:1px solid #000;margin-bottom:2px}
+    .r.w{height:.24in}
+    .r.w b{border-bottom:.5px solid #888;height:.95em;margin-right:8px}
+    .r.w span{border-bottom:.5px solid #888;height:.95em;margin:0 4px}
+  </style></head><body>
+  <div class="hd"><h1>${esc(run.name)}${S.hidden.size?' (selected shelves)':''}</h1><span>${t.total} parts · ${t.ok} found · ${t.miss} not found · ${esc(run.invName||'')} · printed ${new Date().toLocaleDateString()} · Counted by ____________</span></div>
+  <div class="cols"><div class="lg"><span></span><span style="text-align:left">PART NUMBER</span><span>OH</span><span>COUNT</span></div>${body}</div>
+  <div class="blankpg">
+    <div class="hd"><h1>${esc(run.name)} — parts not on the list</h1><span>Write in the bin, then the parts found there</span></div>
+    <div class="cols bl"><div class="lg"><span></span><span style="text-align:left">PART NUMBER</span><span>OH</span><span>COUNT</span></div>${
+      Array.from({length:40},()=>`<div class="blk"><div class="b"><span>Bin:</span><em></em></div>${'<div class="r w"><i>☐</i><b></b><span></span><u></u></div>'.repeat(3)}</div>`).join('')
+    }</div>
+  </div>
+  </body></html>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Boot
+// ═══════════════════════════════════════════════════════════════════════════
+function refreshAll(){
+  renderInv();updatePreview();renderRuns();
+  if(activeRun()){$('runView').classList.add('visible');renderRun();}else $('runView').classList.remove('visible');
+}
+S.runs.forEach(r=>{r.checks=r.checks||{};r.extras=r.extras||{};});
+buildInvIndex();
+refreshAll();
+initStore();
+</script>
+</body>
+</html>
