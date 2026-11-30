@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bin Report Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --navy:#1F4E79;--blue:#2E75B6;--green:#375623;--lt-green:#C6EFCE;--dk-green:#70AD47;
+    --red:#C00000;--lt-red:#FFD7D7;--dk-red:#FFBCBC;
+    --orange:#FFE0B2;--orange-d:#FFCC80;--orange-t:#E65100;
+    --yellow:#FFFDE7;--yellow2:#FFF9C4;--summary:#EAF4FB;
+    --row-a:#F2F9F2;--sort-bg:#EBF5EB;--white:#FFFFFF;--border:#BFBFBF;--text:#1a1a1a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#0d1b2e;color:var(--text);min-height:100vh;}
+  .app-header{background:linear-gradient(135deg,#0d1b2e 0%,#1F4E79 60%,#2E75B6 100%);padding:28px 40px 22px;display:flex;align-items:center;gap:18px;border-bottom:2px solid #2E75B6;}
+  .app-header .logo{width:44px;height:44px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+  .app-header h1{font-size:22px;font-weight:700;color:#fff;letter-spacing:.5px;}
+  .app-header p{font-size:13px;color:#93b8d4;margin-top:2px;}
+  .upload-wrapper{padding:40px;display:flex;flex-direction:column;align-items:center;gap:24px;}
+  .upload-zone{width:100%;max-width:680px;background:#132338;border:2px dashed #2E75B6;border-radius:14px;padding:48px 32px;text-align:center;cursor:pointer;transition:all .2s;}
+  .upload-zone:hover,.upload-zone.drag-over{background:#1a2e45;border-color:#5BA3D0;transform:translateY(-2px);box-shadow:0 8px 32px rgba(46,117,182,.25);}
+  .upload-zone .icon{font-size:52px;margin-bottom:14px;}
+  .upload-zone h2{color:#fff;font-size:18px;margin-bottom:8px;}
+  .upload-zone p{color:#6a8fa8;font-size:14px;}
+  .upload-zone input{display:none;}
+  .options-panel{width:100%;max-width:680px;background:#132338;border-radius:12px;padding:20px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;}
+  .options-panel label{color:#93b8d4;font-size:13px;display:flex;align-items:center;gap:8px;cursor:pointer;}
+  .options-panel input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);cursor:pointer;}
+  .options-panel .sep{color:#2E75B6;}
+  .run-split{width:100%;max-width:680px;background:#132338;border-radius:12px;padding:20px 24px;display:none;}
+  .run-split.visible{display:block;}
+  .run-split h3{color:#93b8d4;font-size:13px;margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px;}
+  .run-split-row{display:flex;gap:12px;align-items:center;margin-bottom:10px;}
+  .run-split-row input[type=text]{background:#0d1b2e;border:1px solid #2E75B6;border-radius:6px;color:#fff;padding:7px 12px;font-size:13px;flex:1;}
+  .btn-add-run{background:transparent;border:1px solid #2E75B6;color:#93b8d4;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;transition:all .15s;}
+  .btn-add-run:hover{background:#1a2e45;color:#fff;}
+  .btn-remove{background:none;border:none;color:#C00000;cursor:pointer;font-size:16px;padding:0 4px;}
+  #status{width:100%;max-width:680px;background:#132338;border-radius:8px;padding:12px 18px;color:#93b8d4;font-size:13px;display:none;}
+  #status.visible{display:block;}
+  .btn-analyze{background:linear-gradient(135deg,#1F4E79,#2E75B6);color:#fff;border:none;border-radius:10px;padding:14px 40px;font-size:16px;font-weight:600;cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(46,117,182,.4);display:none;}
+  .btn-analyze:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(46,117,182,.5);}
+  #report-area{padding:0 40px 60px;display:none;}
+  #report-area.visible{display:block;}
+  .report-toolbar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center;}
+  .btn-export{background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;}
+  .btn-export:hover{background:#4a7a30;}
+  .btn-print{background:#374151;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:14px;cursor:pointer;transition:all .15s;}
+  .btn-print:hover{background:#4b5563;}
+  .filter-btns{display:flex;gap:8px;margin-left:auto;}
+  .filter-btn{border:1px solid #2E75B6;background:transparent;color:#93b8d4;border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;transition:all .15s;}
+  .filter-btn.active,.filter-btn:hover{background:#1F4E79;color:#fff;}
+  .report-container{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 32px rgba(0,0,0,.4);}
+  .report-title{background:var(--navy);color:#fff;padding:14px 20px;font-size:14px;font-weight:700;text-align:center;}
+  .report-legend{background:#f8f9fa;padding:10px 20px;font-size:12px;color:#555;border-bottom:1px solid #e0e0e0;}
+  .report-summary{background:var(--summary);padding:12px 20px;font-size:13px;font-weight:700;color:var(--navy);border-bottom:1px solid #ccc;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  .run-divider td{background:#2F5496;color:#fff;font-weight:700;padding:10px 16px;font-size:13px;}
+  .bin-header td{background:var(--navy);color:#fff;font-weight:700;padding:10px 16px;font-size:13px;}
+  .bin-header.all-correct td{background:#1a5c1a;}
+  .col-header td{padding:6px 10px;font-weight:700;font-size:11px;text-align:center;border:1px solid var(--border);}
+  tr.data-row td{padding:5px 10px;border:1px solid #e0e0e0;vertical-align:middle;}
+  tr.data-row.ooo      td{background:var(--lt-red)!important;color:var(--red);font-weight:700;}
+  tr.data-row.boundary td{background:var(--orange)!important;color:var(--orange-t);font-weight:700;}
+  tr.data-row.confirmed td{background:var(--yellow)!important;color:#5D4037;}
+  tr.data-row.even td{background:var(--row-a);}
+  tr.data-row.odd  td{background:var(--white);}
+  td.sort-cell{background:var(--sort-bg)!important;font-weight:700;color:var(--green);text-align:center;}
+  td.sort-cell.ooo-sort{background:var(--dk-red)!important;color:var(--red);}
+  td.sort-cell.brk-sort{background:var(--orange-d)!important;color:var(--orange-t);}
+  td.should-cell{text-align:center!important;font-weight:700;font-size:12px;}
+  td.should-cell.brk-should{background:var(--orange-d)!important;color:var(--orange-t);}
+  td.note-cell{text-align:left!important;font-size:11px;}
+  td.audit-cell{background:var(--yellow2)!important;text-align:center;font-size:15px;color:#5D4037;cursor:pointer;user-select:none;}
+  td.audit-cell.checked{color:#375623;font-weight:700;}
+  td.blank-cell{background:transparent!important;border:1px solid #e0e0e0!important;}
+  /* Audited row: whole row turns solid orange (darker than the light boundary-break orange) */
+  table tr.data-row.confirmed td:not(.spacer){background:#FFA726!important;color:#3E2000!important;font-weight:700;border-color:#E68A00!important;}
+  td.spacer{background:#fff!important;border:none!important;width:12px;}
+  .hidden-row{display:none;}
+  .ns0-btn{border:1px solid #8a6d3b;background:transparent;color:#e8c98a;border-radius:6px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;}
+  .ns0-btn:hover{background:#3a2f1a;}
+  .ns0-btn.active{background:#C55A11;border-color:#F4B183;color:#fff;}
+  body.hide-ns0 tr.data-row[data-ns0="1"]{display:none;}
+  /* Non-Stock with 0 on hand: gray stripes behind the row (screen and print) */
+  tr.data-row[data-ns0="1"] td:not(.spacer):not(.audit-cell){color:#555;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  tr.data-row.even[data-ns0="1"] td:not(.spacer):not(.audit-cell),
+  tr.data-row.odd[data-ns0="1"]  td:not(.spacer):not(.audit-cell){background:repeating-linear-gradient(135deg,#f4f4f4 0 6px,#e2e2e2 6px 12px)!important;}
+  .ns0-swatch{display:inline-block;width:34px;height:13px;vertical-align:-2px;margin-right:4px;border:1px solid #bbb;background:repeating-linear-gradient(135deg,#f4f4f4 0 4px,#d6d6d6 4px 8px);}
+  .returns-zone{border-color:#70AD47!important;}
+  .returns-zone:hover,.returns-zone.drag-over{border-color:#C6EFCE!important;background:#1a2e1a!important;}
+  .returns-badge{background:#1a3a1a;border:1px solid #70AD47;color:#C6EFCE;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:600;margin-left:10px;}
+  /* Tab styles */
+  .tab-bar{display:flex;gap:0;margin-bottom:0;border-bottom:2px solid #2E75B6;}
+  .tab-btn{background:#132338;color:#93b8d4;border:none;padding:10px 28px;font-size:13px;font-weight:600;cursor:pointer;border-radius:8px 8px 0 0;margin-right:4px;transition:all .15s;border:1px solid #2E75B6;border-bottom:none;}
+  .tab-btn.active{background:#1F4E79;color:#fff;}
+  .tab-content{display:none;}
+  .tab-content.active{display:block;}
+  .ret-bin-hdr{background:#375623;color:#fff;font-weight:700;padding:10px 16px;font-size:13px;}
+  .ret-row-even{background:#F2F9F2;}
+  .ret-row-odd{background:#ffffff;}
+  .shelf-filter{width:100%;max-width:680px;background:#132338;border-radius:12px;padding:20px 24px;display:none;}
+  .shelf-filter.visible{display:block;}
+  .shelf-filter h3{color:#93b8d4;font-size:13px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px;}
+  .shelf-btn{background:#0d1b2e;border:2px solid #2E75B6;border-radius:8px;color:#93b8d4;padding:8px 20px;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s;min-width:52px;text-align:center;}
+  .shelf-btn.active{background:#1F4E79;border-color:#5BA3D0;color:#fff;}
+  .shelf-btn:hover{background:#1a2e45;color:#fff;}
+  /* ── Page nav + Section Compare ── */
+  .app-header{flex-wrap:wrap;}
+  .page-nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;}
+  .page-nav button{background:#132338;border:1px solid #2E75B6;color:#93b8d4;border-radius:8px;padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;}
+  .page-nav button.active{background:#2E75B6;color:#fff;}
+  .cmp-zones{width:100%;max-width:1000px;display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .cmp-side{display:flex;flex-direction:column;gap:10px;min-width:0;}
+  .upload-zone.cmp-zone{max-width:none;padding:28px 20px;}
+  .cmp-info{background:#132338;border-radius:8px;padding:10px 14px;color:#93b8d4;font-size:12px;min-height:40px;line-height:1.5;}
+  .cmp-info.loaded{color:#C6EFCE;}
+  .cmp-range{display:flex;gap:8px;align-items:center;color:#93b8d4;font-size:12px;flex-wrap:wrap;}
+  .cmp-range input{background:#0d1b2e;border:1px solid #2E75B6;border-radius:6px;color:#fff;padding:6px 10px;font-size:12px;width:80px;text-transform:uppercase;}
+  .cmp-range .opt{color:#5a7a92;}
+  .cmp-dest-panel{max-width:1000px;justify-content:center;}
+  .cmp-dest-panel .lbl{color:#fff;font-weight:700;font-size:14px;}
+  .dest-btn{background:#0d1b2e;border:2px solid #2E75B6;color:#93b8d4;border-radius:8px;padding:10px 22px;font-size:14px;font-weight:700;cursor:pointer;}
+  .dest-btn.active{background:#1F4E79;border-color:#5BA3D0;color:#fff;box-shadow:0 0 0 3px rgba(91,163,208,.3);}
+  .cmp-hint{color:#6a8fa8;font-size:12px;text-align:center;}
+  .cmp-status{display:none;background:#3a1a1a;border:1px solid #C00000;color:#FFD7D7;border-radius:8px;padding:10px 16px;font-size:13px;}
+  .cmp-status.visible{display:block;}
+  #cmp-area{padding:0 40px 60px;display:none;}
+  .cmp-selbtns{display:flex;gap:8px;flex-wrap:wrap;}
+  .cmp-basebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#132338;border:1px solid #2E75B6;border-radius:10px;padding:10px 14px;margin-bottom:10px;}
+  .cmp-basebar .lbl{color:#fff;font-weight:700;font-size:14px;}
+  .cmp-basebar select{background:#0d1b2e;border:1px solid #5BA3D0;color:#fff;border-radius:6px;padding:8px 10px;font-size:13px;min-width:260px;max-width:100%;}
+  .cmp-basebar .shelf-btn{padding:6px 14px;font-size:13px;}
+  .cmp-basebar .shelf-btn.active{background:#2E75B6;border-color:#8CC4EA;color:#fff;}
+  .cmp-basebar .shelf-btn:not(.active){opacity:.45;border-color:#3a5470;text-decoration:line-through;}
+  .cmp-basebar .hint{color:#93b8d4;font-size:12px;}
+  .cmp-sumbar .flt{display:inline-block;margin-top:4px;background:#1F4E79;color:#fff;border-radius:6px;padding:2px 10px;}
+  .cmp-sumbar{background:var(--summary);padding:12px 20px;font-size:13px;color:var(--navy);border-radius:10px;margin-bottom:10px;line-height:1.6;}
+  .cmp-legend{display:flex;flex-wrap:wrap;gap:18px;color:#c9d9e6;font-size:12px;margin-bottom:14px;}
+  .cmp-legend .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid #888;}
+  .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+  .cmp-col{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 32px rgba(0,0,0,.4);min-width:0;}
+  .cmp-col-title{padding:12px 16px;color:#fff;font-weight:700;font-size:14px;text-align:center;}
+  .cmp-col-title.from{background:#8A4B08;}
+  .cmp-col-title.to{background:#375623;}
+  .cmp-table td{padding:4px 8px;border:1px solid #e0e0e0;font-size:11.5px;vertical-align:middle;}
+  .cmp-table .bin-header td{padding:8px 12px;font-size:12.5px;}
+  .cmp-table .col-header td{padding:5px 6px;font-size:10.5px;background:var(--lt-green);color:var(--navy);}
+  .cmp-table td.c{text-align:center;}
+  .cmp-table td.pn{white-space:nowrap;font-weight:600;}
+  tr.cmp-row.even td{background:#F2F9F2;}
+  tr.cmp-row.odd td{background:#fff;}
+  tr.cmp-off td{color:#aaa!important;background:#fafafa!important;}
+  td.goto{font-weight:800;color:#1F4E79;text-align:center;background:#DDEBF7!important;white-space:nowrap;}
+  tr.cmp-off td.goto{background:#fafafa!important;}
+  td.where{font-size:10.5px!important;color:#444;}
+  tr.cmp-in td{background:#DDEBF7!important;color:#1F4E79;font-weight:700;}
+  tr.cmp-dup td{background:#E9D5F5!important;color:#5B2C83;font-weight:700;}
+  tr.mv-done td{background:#FFA726!important;color:#3E2000!important;font-weight:700;}
+  td.mv-check{cursor:pointer;text-align:center;font-size:15px;background:#FFF9C4!important;user-select:none;width:36px;}
+  td.mv-sel{text-align:center;width:34px;}
+  td.mv-sel input{width:15px;height:15px;accent-color:#8A4B08;cursor:pointer;}
+  .base-dot{color:#70AD47;font-size:10px;margin-right:4px;}
+  .inc-badge{background:#DDEBF7;color:#1F4E79;border-radius:5px;padding:1px 8px;margin-left:6px;font-size:11px;}
+  @media(max-width:900px){.cmp-zones,.cmp-grid{grid-template-columns:1fr;}#cmp-area{padding:0 16px 40px;}}
+  /* ── Analyzer Move List tab ── */
+  .move-table{width:100%;border-collapse:collapse;}
+  .move-table td{padding:6px 10px;border:1px solid #e0e0e0;font-size:12.5px;vertical-align:middle;}
+  .move-table .col-header td{background:var(--lt-green);color:var(--navy);font-weight:700;font-size:11px;text-align:center;padding:7px 8px;}
+  .move-table tr.even td{background:#F2F9F2;}
+  .move-table tr.odd td{background:#fff;}
+  .move-table td.c{text-align:center;}
+  .move-table td.b{font-weight:700;}
+  .move-table td.pn{font-weight:700;white-space:nowrap;}
+  .move-table td.goto{font-size:14px;}
+  .move-table td.where{font-size:11.5px!important;}
+  .move-table tr.mv-done td{background:#FFA726!important;color:#3E2000!important;}
+  .move-table tr.mv-group td{background:#DEEAF6;color:#1F4E79;text-align:left;padding:9px 12px;border:1px solid #BFBFBF;border-top:3px solid #1F4E79;}
+  .mv-bound{font-size:13.5px;margin-bottom:4px;}
+  .mv-bound .mv-chk{margin-left:18px;font-size:12.5px;color:#2F5496;}
+  .mv-opts{font-size:11.5px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;}
+  .opt-on{font-weight:800;color:#375623;}
+  .opt-off{color:#8a99a8;}
+  .opt-tag{background:#C6EFCE;color:#375623;border-radius:4px;padding:1px 7px;font-weight:700;font-size:11px;}
+  .opt-tag.warn{background:#FCE4D6;color:#C55A11;}
+  .opt-switch{background:#1F4E79;color:#fff;border:none;border-radius:5px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}
+  .opt-switch:hover{background:#2E75B6;}
+  @media print{.no-print{display:none!important;}.move-table tr.mv-group td{background:#eef3f8!important;}}
+  @media print{.move-table td{font-size:11px;padding:4px 8px;}.move-table td.mv-check{background:#fff!important;}.tab-bar{display:none!important;}}
+  @media print{#cmp-area{padding:0;}.cmp-legend{color:#333;}.cmp-col{box-shadow:none;border-radius:0;}.cmp-grid{gap:8px;}}
+  @media print{body{background:#fff;}.app-header,.upload-wrapper,.report-toolbar{display:none!important;}#report-area{padding:0;display:block!important;}.report-container{box-shadow:none;border-radius:0;}}
+</style>
+</head>
+<body>
+<div class="app-header">
+  <div class="logo">📦</div>
+  <div>
+    <h1>Bin Report Analyzer</h1>
+    <p>Upload a Tekion Bin Report Excel file to generate the full sequence analysis</p>
+  </div>
+  <div class="page-nav">
+    <button class="active" onclick="showPage('analyzer',this)">📊 Bin Analyzer</button>
+    <button onclick="showPage('compare',this)">🔀 Section Compare</button>
+  </div>
+</div>
+<div id="page-analyzer">
+<div class="upload-wrapper">
+  <div class="upload-zone" id="dropZone">
+    <div class="icon">📂</div>
+    <h2>Drop your Bin Report here</h2>
+    <p>or click to browse — accepts .xlsx files exported from Tekion</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+  </div>
+
+  <div class="upload-zone returns-zone" id="returnsDropZone" style="max-width:680px;padding:24px 32px;border-color:#70AD47;">
+    <div class="icon" style="font-size:32px;margin-bottom:8px;">📋</div>
+    <h2 style="font-size:15px;color:#c6efce;">Drop Material Returns list here <span style="font-weight:400;color:#6a8fa8;">(optional)</span></h2>
+    <p>CSV exported from Tekion material returns</p>
+    <input type="file" id="returnsInput" accept=".csv,.xlsx,.xls">
+  </div>
+  <div class="options-panel">
+    <label><input type="checkbox" id="chkAudit" checked> Audit checkboxes</label>
+    <span class="sep">|</span>
+    <label><input type="checkbox" id="chkOOO" checked> Out of order</label>
+    <span class="sep">|</span>
+    <label><input type="checkbox" id="chkBoundary" checked> Boundary breaks</label>
+    <span class="sep">|</span>
+    <label><input type="checkbox" id="chkSplit"> Independent runs</label>
+    <span class="sep">|</span>
+    <label><input type="checkbox" id="chkShelf"> Filter by shelf line</label>
+  </div>
+  <div class="run-split" id="runSplitPanel">
+    <h3>Define independent runs — enter the first bin of each new run</h3>
+    <div id="runRows"></div>
+    <button class="btn-add-run" onclick="addRunRow()">+ Add run boundary</button>
+    <p style="color:#6a8fa8;font-size:12px;margin-top:10px">e.g. if 369A–369D and 370A–372B are separate runs, enter "370A"</p>
+  </div>
+  <div class="shelf-filter" id="shelfPanel">
+    <h3>Select shelf lines to display</h3>
+    <p style="color:#6a8fa8;font-size:12px;margin-bottom:12px">Load a file first — shelf lines are detected automatically from bin numbers</p>
+    <div id="shelfCheckboxes" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;">
+      <button class="btn-add-run" onclick="selectAllShelves(true)">Select All</button>
+      <button class="btn-add-run" onclick="selectAllShelves(false)">Deselect All</button>
+    </div>
+  </div>
+
+  <div id="status"></div>
+  <button class="btn-analyze" id="btnAnalyze" onclick="analyze()">⚡ Generate Report</button>
+</div>
+<div id="report-area">
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('analyzer',this)">📊 Bin Analyzer</button>
+    <button class="tab-btn" id="returnsTabBtn" onclick="switchTab('returns',this)">📋 Material Returns</button>
+    <button class="tab-btn" id="moveTabBtn" onclick="switchTab('moves',this)">🚚 Move List</button>
+  </div>
+  <div class="tab-content active" id="tab-analyzer">
+  <div class="report-toolbar">
+    <button class="btn-export" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="btn-print"  onclick="window.print()">🖨 Print</button>
+    <button class="ns0-btn" id="btnHideNS0" onclick="toggleHideNS0()" title="Hide Non-Stock parts with 0 on hand (display only — sorting and boundary checks still include them)">🙈 Hide 0-qty Non-Stock</button>
+    <div class="filter-btns">
+      <button class="filter-btn active" onclick="filterRows('all',this)">All</button>
+      <button class="filter-btn" onclick="filterRows('issues',this)">⚠ Issues Only</button>
+      <button class="filter-btn" onclick="filterRows('ooo',this)">🔴 Out of Order</button>
+      <button class="filter-btn" onclick="filterRows('boundary',this)">🟠 Boundary Breaks</button>
+    </div>
+  </div>
+  <div class="report-container"><div id="reportOutput"></div></div>
+  </div><!-- end tab-analyzer -->
+
+  <div class="tab-content" id="tab-returns">
+    <div class="report-toolbar">
+      <button class="btn-print" onclick="window.print()">🖨 Print</button>
+    </div>
+    <div class="report-container">
+      <div id="returnsOutput">
+        <div style="padding:40px;text-align:center;color:#888;font-size:14px;">
+          Load a Material Returns CSV file to see returns by bin.
+        </div>
+      </div>
+    </div>
+  </div><!-- end tab-returns -->
+
+  <div class="tab-content" id="tab-moves">
+    <div class="report-toolbar">
+      <button class="btn-print" onclick="window.print()">🖨 Print</button>
+      <label style="color:#c9d9e6;font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="chkMoveZero" onchange="renderMoveList()"> Also show parts with 0 on hand
+      </label>
+    </div>
+    <div class="report-container">
+      <div id="moveOutput">
+        <div style="padding:40px;text-align:center;color:#888;font-size:14px;">Generate a report to see parts that need to move.</div>
+      </div>
+    </div>
+  </div><!-- end tab-moves -->
+</div>
+</div><!-- end page-analyzer -->
+
+<!-- ═══════════ SECTION COMPARE PAGE (separate from analyzer logic) ═══════════ -->
+<div id="page-compare" style="display:none">
+  <div class="upload-wrapper">
+    <div class="cmp-zones">
+      <div class="cmp-side">
+        <div class="upload-zone cmp-zone" id="cmpZoneA">
+          <div class="icon">📂</div>
+          <h2>Section A</h2>
+          <p>Drop a bin report here or click to browse</p>
+          <input type="file" id="cmpInputA" accept=".xlsx,.xls">
+        </div>
+        <div class="cmp-info" id="cmpInfoA">No file loaded</div>
+        <div class="cmp-range">Only bins <input type="text" id="cmpFromA" placeholder="from"> to <input type="text" id="cmpToA" placeholder="to"> <span class="opt">(optional)</span></div>
+      </div>
+      <div class="cmp-side">
+        <div class="upload-zone cmp-zone" id="cmpZoneB">
+          <div class="icon">📂</div>
+          <h2>Section B</h2>
+          <p>Drop a bin report here or click to browse</p>
+          <input type="file" id="cmpInputB" accept=".xlsx,.xls">
+        </div>
+        <div class="cmp-info" id="cmpInfoB">No file loaded</div>
+        <div class="cmp-range">Only bins <input type="text" id="cmpFromB" placeholder="from"> to <input type="text" id="cmpToB" placeholder="to"> <span class="opt">(optional)</span></div>
+      </div>
+    </div>
+    <div class="options-panel cmp-dest-panel">
+      <span class="lbl">Moving parts INTO:</span>
+      <button class="dest-btn" id="destBtnA" onclick="setDest('A')">Section A</button>
+      <button class="dest-btn active" id="destBtnB" onclick="setDest('B')">Section B</button>
+    </div>
+    <p class="cmp-hint">Both areas in one Tekion export? Drop the same file in both boxes and use the bin ranges to split it.</p>
+    <div id="cmpStatus" class="cmp-status"></div>
+    <button class="btn-analyze" style="display:block" onclick="runCompare()">🔀 Compare Sections</button>
+  </div>
+
+  <div id="cmp-area">
+    <div class="report-toolbar">
+      <button class="btn-export" onclick="exportMoveCSV()">⬇ Export Move List</button>
+      <button class="btn-print" onclick="window.print()">🖨 Print</button>
+      <span class="cmp-selbtns">
+        <button class="filter-btn" onclick="selectMoves('all')">Select all</button>
+        <button class="filter-btn" onclick="selectMoves('none')">Select none</button>
+        <button class="filter-btn" onclick="selectMoves('base')">Same base # only</button>
+      </span>
+      <div class="filter-btns">
+        <button class="filter-btn active" id="cmpViewSide" onclick="setCmpView('side')">↔ Side by Side</button>
+        <button class="filter-btn" id="cmpViewList" onclick="setCmpView('list')">📋 Move List</button>
+      </div>
+    </div>
+    <div class="cmp-basebar">
+      <span class="lbl">↪ Bin order:</span>
+      <span class="hint">Section A</span>
+      <select id="cmpOrderA" onchange="setOrderPick('A',this.value)">
+        <option value="auto">Auto-detect</option>
+        <option value="bin">By bin # (167A → 167B → 167C…)</option>
+        <option value="shelf">Along shelf line (167A → 168A → 169A…)</option>
+      </select>
+      <span class="hint">Section B</span>
+      <select id="cmpOrderB" onchange="setOrderPick('B',this.value)">
+        <option value="auto">Auto-detect</option>
+        <option value="bin">By bin # (341A → 341B → 341C…)</option>
+        <option value="shelf">Along shelf line (341A → 342A → 343A…)</option>
+      </select>
+    </div>
+    <div id="cmpShelfBars"></div>
+    <div class="cmp-basebar">
+      <span class="lbl">🔎 Base #:</span>
+      <button class="filter-btn" onclick="stepBase(-1)" title="Previous base number">◀</button>
+      <select id="cmpBaseSel" onchange="setBase(this.value)"><option value="">All base numbers</option></select>
+      <button class="filter-btn" onclick="stepBase(1)" title="Next base number">▶</button>
+      <button class="filter-btn" onclick="setBase('')">Show all</button>
+      <span class="hint" id="cmpBaseHint"></span>
+    </div>
+    <div class="cmp-sumbar" id="cmpSummary"></div>
+    <div class="cmp-legend">
+      <span><span class="base-dot">●</span> base number also in destination</span>
+      <span><span class="sw" style="background:#DDEBF7"></span> incoming part (where it lands)</span>
+      <span><span class="sw" style="background:#E9D5F5"></span> same part # already in destination, so combine</span>
+      <span><span class="sw" style="background:#FFA726"></span> moved (Move List check)</span>
+    </div>
+    <div id="cmpSideBySide" class="cmp-grid"></div>
+    <div id="cmpMoveList" class="report-container" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+let parsedData = null;
+let returnsData = null;  // { binNumber: [{partName, partNumber, returnQty}] }
+
+const dropZone=document.getElementById('dropZone'),fileInput=document.getElementById('fileInput');
+dropZone.addEventListener('click',()=>fileInput.click());
+const returnsDropZone=document.getElementById('returnsDropZone'),returnsInput=document.getElementById('returnsInput');
+returnsDropZone.addEventListener('click',()=>returnsInput.click());
+returnsDropZone.addEventListener('dragover',e=>{e.preventDefault();returnsDropZone.classList.add('drag-over');});
+returnsDropZone.addEventListener('dragleave',()=>returnsDropZone.classList.remove('drag-over'));
+returnsDropZone.addEventListener('drop',e=>{e.preventDefault();returnsDropZone.classList.remove('drag-over');if(e.dataTransfer.files[0])handleReturnsFile(e.dataTransfer.files[0]);});
+returnsInput.addEventListener('change',()=>{if(returnsInput.files[0])handleReturnsFile(returnsInput.files[0]);});
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over');});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('drag-over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0]);});
+document.getElementById('chkSplit').addEventListener('change',function(){document.getElementById('runSplitPanel').classList.toggle('visible',this.checked);});
+document.getElementById('chkShelf').addEventListener('change',function(){
+  document.getElementById('shelfPanel').classList.toggle('visible',this.checked);
+});
+
+function addRunRow(val=''){
+  const div=document.createElement('div');div.className='run-split-row';
+  div.innerHTML=`<input type="text" placeholder="e.g. 370A" value="${val}"><button class="btn-remove" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('runRows').appendChild(div);
+}
+function getRunBoundaries(){return[...document.querySelectorAll('#runRows input')].map(i=>i.value.trim().toUpperCase()).filter(Boolean);}
+function setStatus(msg){const el=document.getElementById('status');el.textContent=msg;el.classList.add('visible');}
+
+function handleFile(file){
+  setStatus(`📄 Reading: ${file.name}...`);
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const sName=wb.SheetNames.find(n=>n.toLowerCase().includes('bin'))||wb.SheetNames[0];
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sName],{defval:''});
+      parsedData=rows.map(r=>({
+        bin:   String(r['BIN NUMBER']     ||r['Bin Number']    ||r['BIN']   ||'').trim(),
+        part:  normalizePart(String(r['PART NUMBER']    ||r['Part Number']   ||r['PART']  ||'')),
+        qty:   r['ON HAND QUANTITY']      ??r['On Hand Quantity']??r['QTY'] ??'',
+        status:String(r['STOCKING STATUS']||r['Stocking Status']||r['STATUS']||'').trim(),
+        mns:   fmtMNS(r['MONTHS NO SALE']??r['Months No Sale']??r['MONTHS NO SALES']??''),
+        ytd:   r['YTD SALE QTY']??r['YTD Sale Qty']??r['YTD']??'',
+      })).filter(r=>r.bin&&r.part);
+      const bins=[...new Set(parsedData.map(r=>r.bin))].sort();
+      setStatus(`✅ Loaded ${parsedData.length} parts across ${bins.length} bins: ${bins.join(', ')}`);
+      document.getElementById('btnAnalyze').style.display='block';
+      buildShelfButtons(bins);
+    }catch(err){setStatus(`❌ Error: ${err.message}`);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Months-no-sale display: Tekion's NEVER_SOLD shows as NS
+function fmtMNS(v){
+  const s=String(v??'').trim();
+  if(!s)return '';
+  if(s.toUpperCase().replace(/[\s_-]/g,'')==='NEVERSOLD')return 'NS';
+  return s;
+}
+
+// ── Part number normalization ────────────────────────────────────────────
+// Converts dashes to spaces, then re-joins prefix + base+suffix correctly
+// e.g. FL3Z-8327-D → FL3Z 8327D   DT1Z-8419-A → DT1Z 8419A
+function normalizePart(part){
+  const tokens=part.replace(/-/g,' ').trim().split(/\s+/).filter(t=>t.length>0);
+  if(tokens.length<1)return part.trim();
+  if(tokens.length===1)return tokens[0];
+  return tokens[0]+' '+tokens.slice(1).join('');
+}
+
+// ── Parser — prefix always 4 chars ending in Z ────────────────────────────
+function parsePart(part){
+  let p=part.replace(/-/g,' ').trim();
+  let tokens=p.split(/\s+/);
+  let prefix,rest;
+  if(tokens.length>=2){prefix=tokens[0];rest=tokens.slice(1).join('');}
+  else{
+    const raw=tokens[0]||p;
+    if(raw.length>4&&raw[3].toUpperCase()==='Z'){prefix=raw.slice(0,4);rest=raw.slice(4);}
+    else{const m=raw.match(/^([A-Z]{1,3}[0-9]{1,2}[A-Z]{1,2})(.+)$/i);if(m){prefix=m[1];rest=m[2];}else{return{prefix:raw,base:'',suffix:''};}}
+  }
+  const sm=rest.match(/([A-Za-z]+)$/);
+  return{prefix:prefix.trim(),base:sm?rest.slice(0,sm.index).trim():rest.trim(),suffix:sm?sm[1].trim():''};
+}
+function strippedSuffix(s){
+  // Strip packaging tags (CP, PTM) before comparison
+  // e.g. ACP→A, BCP→B, EECP→EE, APTM→A
+  return s.toUpperCase().trim().replace(/(CP|PTM)$/,'');
+}
+function baseDigits(b){const d=b.replace(/[A-Za-z]/g,'');return d?parseInt(d,10):0;}
+function charKey(s,lw=false){return[...s.toUpperCase()].map(c=>/\d/.test(c)?[lw?1:0,parseInt(c,10)]:[lw?0:1,c.charCodeAt(0)]);}
+function cmpArr(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){const ai=a[i]||[0,0],bi=b[i]||[0,0];if(ai[0]!==bi[0])return ai[0]-bi[0];if(ai[1]<bi[1])return-1;if(ai[1]>bi[1])return 1;}return 0;}
+function cmp(a,b){
+  const pa=parsePart(a),pb=parsePart(b);
+  const d=baseDigits(pa.base)-baseDigits(pb.base);if(d!==0)return d;
+  const pc=cmpArr(charKey(pa.prefix,true),charKey(pb.prefix,true));if(pc!==0)return pc;
+  // Suffix: pure alphabetical after stripping packaging tags
+  // e.g. AY < AZ < S  (A comes before S alphabetically)
+  // ACP treated as A, BCP as B, etc.
+  const sa=strippedSuffix(pa.suffix),sb=strippedSuffix(pb.suffix);
+  if(sa<sb)return-1;if(sa>sb)return 1;
+  // Stripped equal (e.g. A vs ACP) — raw suffix tiebreaker so A before ACP
+  if(pa.suffix<pb.suffix)return-1;if(pa.suffix>pb.suffix)return 1;
+  return 0;
+}
+function getPos(list,t){return[...list].sort(cmp).indexOf(t)+1;}
+function getOOO(list){const s=new Set();for(let i=1;i<list.length;i++)if(cmp(list[i],list[i-1])<0){s.add(list[i]);s.add(list[i-1]);}return s;}
+function buildIdealBins(rb,data){
+  const sizes={};for(const b of rb)sizes[b]=data.filter(r=>r.bin===b).length;
+  const sorted=[...data].filter(r=>rb.includes(r.bin)).sort((a,b)=>cmp(a.part,b.part));
+  const ideal={};let idx=0;
+  for(const b of rb){for(let i=0;i<sizes[b];i++){if(idx<sorted.length)ideal[sorted[idx++].part]=b;}}
+  return ideal;
+}
+function getBreaks(bins,data){
+  const breaks={};
+  for(let i=0;i<bins.length-1;i++){
+    const thisBin=bins[i],nextBin=bins[i+1];
+    const tp=data.filter(r=>r.bin===thisBin).map(r=>r.part);
+    const np=data.filter(r=>r.bin===nextBin).map(r=>r.part);
+    if(!tp.length||!np.length)continue;
+    const firstNext=np[0];
+    // Find ALL parts in this bin that sort after the first part of next bin
+    const breakParts=new Set(tp.filter(p=>cmp(p,firstNext)>0));
+    if(breakParts.size>0)
+      breaks[thisBin]={breakParts,firstNext,nextBin};
+  }
+  return breaks;
+}
+
+// ── Returns file handler ──────────────────────────────────────────────────
+function handleReturnsFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  const reader=new FileReader();
+  if(ext==='csv'){
+    reader.onload=e=>parseReturnsCSV(e.target.result,file.name);
+    reader.readAsText(file);
+  }else{
+    reader.onload=e=>parseReturnsExcel(e.target.result,file.name);
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function cleanCell(v){
+  // Strip surrounding quotes and apostrophes that Tekion adds
+  return String(v||'').replace(/^['"\s]+|['"\s]+$/g,'').trim();
+}
+
+function parseReturnsCSV(text,fname){
+  const lines=text.split('\n').filter(l=>l.trim());
+  if(!lines.length)return;
+  // Parse CSV header
+  const headers=lines[0].split(',').map(h=>cleanCell(h));
+  const partNumIdx=headers.findIndex(h=>/part.?number/i.test(h));
+  const binIdx    =headers.findIndex(h=>/bin/i.test(h));
+  const qtyIdx    =headers.findIndex(h=>/return.?qty|return.?quantity/i.test(h));
+  const nameIdx   =headers.findIndex(h=>/part.?name/i.test(h));
+
+  returnsData={};
+  let count=0;
+  for(let i=1;i<lines.length;i++){
+    const cols=parseCSVLine(lines[i]);
+    const bin =cleanCell(cols[binIdx]||'').toUpperCase();
+    const part=normalizePart(cleanCell(cols[partNumIdx]||''));
+    const qty =cleanCell(cols[qtyIdx]||'0');
+    const name=cleanCell(cols[nameIdx]||'');
+    if(!bin||!part)continue;
+    if(!returnsData[bin])returnsData[bin]=[];
+    returnsData[bin].push({part,name,qty});
+    count++;
+  }
+  updateReturnsZone(fname,count);
+  if(document.getElementById('report-area').classList.contains('visible'))analyze();
+}
+
+function parseCSVLine(line){
+  // Handle quoted fields
+  const result=[];let cur='';let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){inQ=!inQ;}
+    else if(c===','&&!inQ){result.push(cur);cur='';}
+    else cur+=c;
+  }
+  result.push(cur);
+  return result;
+}
+
+function parseReturnsExcel(arrayBuffer,fname){
+  try{
+    const wb=XLSX.read(arrayBuffer,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+    returnsData={};let count=0;
+    rows.forEach(r=>{
+      const bin =cleanCell(r['Bin Numbers']||r['Bin Number']||r['BIN']||'').toUpperCase();
+      const part=normalizePart(cleanCell(r['Part Number']||r['PART NUMBER']||''));
+      const qty =cleanCell(r['Return Quantity']||r['Quantity']||r['QTY']||'0');
+      const name=cleanCell(r['Part Name']||r['PART NAME']||'');
+      if(!bin||!part)return;
+      if(!returnsData[bin])returnsData[bin]=[];
+      returnsData[bin].push({part,name,qty});
+      count++;
+    });
+    updateReturnsZone(fname,count);
+    if(document.getElementById('report-area').classList.contains('visible'))analyze();
+  }catch(err){setStatus(`❌ Error reading returns file: ${err.message}`);}
+}
+
+function updateReturnsZone(fname,count){
+  const zone=document.getElementById('returnsDropZone');
+  zone.querySelector('h2').innerHTML=`✅ <span style="color:#C6EFCE">${fname}</span> — ${count} returns loaded`;
+  zone.style.borderColor='#C6EFCE';
+}
+
+// ── Shelf line filter ─────────────────────────────────────────────────────
+function switchTab(tab,btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+
+function buildShelfButtons(bins){
+  // Extract unique shelf line letters (last letters of bin number e.g. 425A → A, 319D → D)
+  const lines=[...new Set(bins.map(b=>{const m=b.match(/[A-Z]+$/);return m?m[0]:'';}).filter(Boolean))].sort();
+  const container=document.getElementById('shelfCheckboxes');
+  container.innerHTML='';
+  lines.forEach(line=>{
+    const btn=document.createElement('button');
+    btn.className='shelf-btn active';
+    btn.textContent='Shelf '+line;
+    btn.dataset.line=line;
+    btn.onclick=()=>toggleShelf(btn);
+    container.appendChild(btn);
+  });
+  // Update hint text
+  const p=document.querySelector('#shelfPanel p');
+  if(p)p.textContent=`${lines.length} shelf line${lines.length!==1?'s':''} detected — click to toggle on/off`;
+}
+
+function toggleShelf(btn){
+  btn.classList.toggle('active');
+  // If a report is already showing, auto-regenerate with new shelf selection
+  if(document.getElementById('report-area').classList.contains('visible')){
+    analyze();
+  }
+}
+
+function selectAllShelves(val){
+  document.querySelectorAll('#shelfCheckboxes .shelf-btn').forEach(b=>{
+    if(val)b.classList.add('active');else b.classList.remove('active');
+  });
+  if(document.getElementById('report-area').classList.contains('visible'))analyze();
+}
+
+function getSelectedShelfLines(){
+  const useFilter=document.getElementById('chkShelf').checked;
+  if(!useFilter)return null; // null = show all
+  return[...document.querySelectorAll('#shelfCheckboxes .shelf-btn.active')].map(b=>b.dataset.line);
+}
+
+function analyze(){
+  if(!parsedData)return;
+  const showAudit=document.getElementById('chkAudit').checked;
+  const showOOO=document.getElementById('chkOOO').checked;
+  const showBdry=document.getElementById('chkBoundary').checked;
+  const useSplit=document.getElementById('chkSplit').checked;
+  const bounds=getRunBoundaries();
+  const allBinsRaw=[...new Set(parsedData.map(r=>r.bin))].sort();
+  const selectedShelfLines=getSelectedShelfLines();
+  const allBins=selectedShelfLines===null
+    ? allBinsRaw
+    : allBinsRaw.filter(b=>{const m=b.match(/[A-Z]+$/);return m&&selectedShelfLines.includes(m[0]);});
+  if(!allBins.length){
+    document.getElementById('reportOutput').innerHTML='<div style="padding:40px;text-align:center;color:#888">No bins match the selected shelf lines.</div>';
+    document.getElementById('report-area').classList.add('visible');
+    return;
+  }
+
+  let runs=[];
+  if(useSplit&&bounds.length>0){
+    let cur=[];
+    for(const b of allBins){if(bounds.includes(b)&&cur.length>0){runs.push(cur);cur=[];}cur.push(b);}
+    if(cur.length)runs.push(cur);
+  }else{runs=[allBins];}
+
+  const idealBin={},boundBreaks={};
+  for(const rb of runs){
+    Object.assign(idealBin,buildIdealBins(rb,parsedData));
+    Object.assign(boundBreaks,getBreaks(rb,parsedData));
+  }
+
+  let totalOOO=0,totalBreaks=Object.keys(boundBreaks).length;
+  for(const b of allBins)totalOOO+=getOOO(parsedData.filter(r=>r.bin===b).map(r=>r.part)).size;
+
+  let html=`
+    <div class="report-title">BIN REPORT ANALYSIS — ${allBins[0]} through ${allBins[allBins.length-1]}</div>
+    <div class="report-legend">
+      🟥 Red = out of order within bin &nbsp;&nbsp;
+      🟠 Orange = bin boundary break — last part of this bin sorts after first part of next bin &nbsp;&nbsp;
+      <span style="background:#FFA726;color:#3E2000;font-weight:700;padding:0 6px;border-radius:3px">Solid orange row</span> = checked in audit &nbsp;&nbsp; ☐ = click to check &nbsp;&nbsp;
+      <b>SHOULD BE IN</b> = suggested correct bin for flagged parts &nbsp;&nbsp;
+      <span class="ns0-swatch"></span> = Non-Stock with 0 on hand
+    </div>
+    <div class="report-summary">
+      ${parsedData.length} total parts &nbsp;|&nbsp;
+      <span style="color:${totalOOO?'#C00000':'#375623'}">${totalOOO} out of order within bins</span> &nbsp;|&nbsp;
+      <span style="color:${totalBreaks?'#E65100':'#375623'}">${totalBreaks} bin boundary break${totalBreaks!==1?'s':''}</span>
+    </div>
+    <table>`;
+
+  for(let ri=0;ri<runs.length;ri++){
+    const rb=runs[ri];
+    if(runs.length>1)html+=`<tr class="run-divider"><td colspan="11">═══  RUN ${ri+1} — Bins ${rb[0]} through ${rb[rb.length-1]}  ═══</td></tr>`;
+
+    for(const binNum of rb){
+      const binRows=parsedData.filter(r=>r.bin===binNum);
+      const parts=binRows.map(r=>r.part);
+      const ooo=showOOO?getOOO(parts):new Set();
+      const hasBreak=showBdry&&!!boundBreaks[binNum];
+      const hasIssues=ooo.size>0||hasBreak;
+      const issues=[];
+      if(ooo.size)issues.push(`${ooo.size} out of order`);
+      if(hasBreak)issues.push(`${boundBreaks[binNum].breakParts.size} part${boundBreaks[binNum].breakParts.size!==1?'s':''} cross boundary → ${boundBreaks[binNum].nextBin}`);
+      // Returns flag
+      const binReturns=returnsData&&returnsData[binNum]?returnsData[binNum]:[];
+      const returnsBadge=binReturns.length?`<span class="returns-badge">📋 ${binReturns.length} on material return</span>`:'';
+
+      html+=`<tr class="bin-header${hasIssues?'':' all-correct'}"><td colspan="11">
+        BIN ${binNum} — ${parts.length} part(s)${hasIssues?'   ⚠  '+issues.join('   '):'   ✓ all correct'}${returnsBadge}
+      </td></tr>
+      <tr>
+        <td colspan="7" style="background:var(--blue);color:#fff;text-align:center;font-weight:700;font-size:11px;padding:5px">BIN REPORT</td>
+        <td class="spacer"></td>
+        ${showAudit?`<td style="background:var(--yellow2);color:#5D4037;text-align:center;font-weight:700;font-size:11px;padding:5px;border:1px solid var(--border)">☐ AUDIT</td>`:''}
+        <td style="background:#9DC3E6;color:var(--navy);text-align:center;font-weight:700;font-size:11px;padding:5px;border:1px solid var(--border)">SHOULD BE IN</td>
+        <td style="background:var(--navy);color:#fff;text-align:center;font-weight:700;font-size:11px;padding:5px;border:1px solid var(--border)">NOTE</td>
+      </tr>
+      <tr class="col-header">
+        <td style="background:var(--lt-green);color:var(--navy)">BIN</td>
+        <td style="background:var(--lt-green);color:var(--navy)">PART NUMBER</td>
+        <td style="background:var(--lt-green);color:var(--navy)">QTY</td>
+        <td style="background:var(--lt-green);color:var(--navy)">STATUS</td>
+        <td style="background:var(--lt-green);color:var(--navy)" title="Months with no sale (NS = never sold)">MOS NO SALE</td>
+        <td style="background:var(--lt-green);color:var(--navy)" title="Year-to-date sale quantity">YTD</td>
+        <td style="background:var(--dk-green);color:#fff">SORT #</td>
+        <td class="spacer"></td>
+        ${showAudit?`<td style="background:var(--yellow2);color:#5D4037">☐</td>`:''}
+        <td style="background:#9DC3E6;color:var(--navy)"></td>
+        <td style="background:#BDD7EE;color:var(--navy)"></td>
+      </tr>`;
+
+      // Display parts in correct sort order within each bin
+      // OOO parts automatically move to their correct position
+      // Boundary break parts (highest sort value) naturally fall to the bottom
+      const sortedRows=[...binRows].sort((a,b)=>cmp(a.part,b.part));
+      sortedRows.forEach((row,i)=>{
+        const isOOO=ooo.has(row.part);
+        const isBreak=hasBreak&&boundBreaks[binNum].breakParts.has(row.part);
+        const pos=getPos(parts,row.part);
+        // OOO parts are now shown in correct position — no red highlight, just a note
+        const rowType=isBreak?'boundary':'ok';
+        const rowCls=isBreak?'boundary':(i%2===0?'even':'odd');
+        const srtCls=isBreak?'brk-sort':'';
+        const ideal=idealBin[row.part]||'';
+        const shouldBe=isBreak&&ideal&&ideal!==binNum?ideal:'';
+        let note='';
+        if(isOOO)note='↕ Repositioned to correct shelf order';
+        if(isBreak){const{firstNext,nextBin}=boundBreaks[binNum];note=`⚠ Next bin (${nextBin}) starts at ${firstNext}`;}
+
+        const ns0=isNS0(row)?'1':'0';
+        html+=`<tr class="data-row ${rowCls}" data-bin="${binNum}" data-type="${rowType}" data-ns0="${ns0}">
+          <td>${row.bin}</td>
+          <td style="text-align:left">${row.part}</td>
+          <td style="text-align:center">${row.qty}</td>
+          <td style="text-align:center">${row.status}</td>
+          <td style="text-align:center">${row.mns}</td>
+          <td style="text-align:center">${row.ytd}</td>
+          <td class="sort-cell ${srtCls}">${pos}</td>
+          <td class="spacer"></td>
+          ${showAudit?`<td class="audit-cell" onclick="toggleAudit(this)">☐</td>`:''}
+          <td class="should-cell ${shouldBe?'brk-should':'blank-cell'}">${shouldBe}</td>
+          <td class="note-cell" style="${note?'':'border:1px solid #e0e0e0'}">${note}</td>
+        </tr>`;
+      });
+      html+=`<tr><td colspan="11" style="height:6px;background:#fff;border:none"></td></tr>`;
+    }
+  }
+  html+='</table>';
+  document.getElementById('reportOutput').innerHTML=html;
+  document.getElementById('report-area').classList.add('visible');
+  document.getElementById('report-area').scrollIntoView({behavior:'smooth'});
+  buildReturnsTab(allBins);
+  updateNS0Button();
+  moveListArgs={runs,boundBreaks};
+  renderMoveList();
+}
+
+// ── Move List: boundary-break parts that belong in a later bin ──────────────
+// Where it goes = the bin holding the part that sorts just before it, looking
+// only at the bins after its current bin in the same run (ignoring parts that
+// are themselves flagged to move). So a part can skip ahead more than one bin.
+let moveListArgs=null,moveDataRef=null;
+const moveChoice={};   // per boundary (keyed by "from" bin): 'fwd' | 'back'; unset = fewer moves
+const moveDone=new Set();
+const qtyNum=m=>parseFloat(m.qty)||0;
+
+// anchors = [{part,bin}] sorted by cmp. Returns index of the last anchor at or before p (-1 if none).
+function placeAmong(p,anchors){
+  let k=-1;for(let i=0;i<anchors.length;i++){if(cmp(anchors[i].part,p)<=0)k=i;else break;}
+  return k;
+}
+function describeSpot(p,to,anchors,k){
+  const inBin=anchors.filter(a=>a.bin===to);
+  let after=null,before=null;
+  for(const a of inBin){if(cmp(a.part,p)<=0)after=a.part;else{before=a.part;break;}}
+  if(inBin.some(a=>a.part===p))return `Same part already in ${to}, so combine`;
+  if(!after)return before?`Start of ${to}, before ${before}`:`Into ${to}`;
+  if(!before){const nx=k>=0?anchors[k+1]:null;return `End of ${to}, after ${after}`+(nx?` (next part ${nx.part} is in ${nx.bin})`:'');}
+  return `Between ${after} and ${before}`;
+}
+
+// For every boundary break (bin X → next bin Y) work out two ways to fix it:
+//   Option 1 (fwd):  move X's parts that sort after Y's first part forward
+//   Option 2 (back): move Y's parts that sort before X's last part back
+// and recommend whichever needs fewer physical moves (parts with stock).
+function computeMovePlans(runs,boundBreaks){
+  const plans=[];
+  for(const rb of runs){
+    const flagged=new Set();
+    rb.forEach(b=>{if(boundBreaks[b])boundBreaks[b].breakParts.forEach(p=>flagged.add(b+'|'+p));});
+    const rowsOf=b=>parsedData.filter(r=>r.bin===b);
+    // parts that stay put, used as landmarks (keepBin keeps its own flagged parts)
+    const anchorsOf=(bins,keepBin)=>bins.flatMap(lb=>rowsOf(lb).filter(r=>lb===keepBin||!flagged.has(lb+'|'+r.part)).map(r=>({part:r.part,bin:lb})))
+      .sort((x,y)=>cmp(x.part,y.part)||bins.indexOf(x.bin)-bins.indexOf(y.bin));
+    const mk=(r,to,where,dir)=>({key:r.bin+'|'+r.part,from:r.bin,part:r.part,qty:r.qty,status:r.status,mns:r.mns,to,where,dir});
+    rb.forEach((b,bi)=>{
+      if(!boundBreaks[b])return;
+      const{breakParts,nextBin}=boundBreaks[b];
+      const thisSorted=rowsOf(b).map(r=>r.part).sort(cmp),nextSorted=rowsOf(nextBin).map(r=>r.part).sort(cmp);
+      const lastThis=thisSorted[thisSorted.length-1],firstNext=nextSorted[0];
+      const later=rb.slice(bi+1),fa=anchorsOf(later,null);
+      const fwd=rowsOf(b).filter(r=>breakParts.has(r.part)).sort((x,y)=>cmp(x.part,y.part)).map(r=>{
+        const k=placeAmong(r.part,fa),to=k>=0?fa[k].bin:nextBin;return mk(r,to,describeSpot(r.part,to,fa,k),'fwd');});
+      const earlier=rb.slice(0,bi+1),ba=anchorsOf(earlier,b);
+      const back=rowsOf(nextBin).filter(r=>cmp(r.part,lastThis)<0).sort((x,y)=>cmp(x.part,y.part)).map(r=>{
+        const k=placeAmong(r.part,ba),to=k>=0?ba[k].bin:earlier[0];return mk(r,to,describeSpot(r.part,to,ba,k),'back');});
+      const score=l=>{const ph=l.filter(m=>qtyNum(m)>0);return[ph.length,ph.reduce((s,m)=>s+qtyNum(m),0),l.length];};
+      const sf=score(fwd),sb=score(back);
+      const better=(a,c)=>a[0]!==c[0]?a[0]<c[0]:a[1]!==c[1]?a[1]<c[1]:a[2]<c[2];
+      plans.push({from:b,nextBin,firstNext,lastThis,fwd,back,sf,sb,rec:better(sb,sf)?'back':'fwd',tie:sf.join()===sb.join()});
+    });
+  }
+  return plans;
+}
+
+function renderMoveList(){
+  const out=document.getElementById('moveOutput'),btn=document.getElementById('moveTabBtn');
+  if(!moveListArgs||!parsedData)return;
+  if(moveDataRef!==parsedData){moveDataRef=parsedData;Object.keys(moveChoice).forEach(k=>delete moveChoice[k]);moveDone.clear();}
+  const showZero=document.getElementById('chkMoveZero').checked;
+  const plans=computeMovePlans(moveListArgs.runs,moveListArgs.boundBreaks);
+  const seen=new Set();
+  let body='',nRows=0,nPcs=0,nGroups=0,hiddenZero=0,zeroOnlyGroups=0;
+  plans.forEach(pl=>{
+    const choice=moveChoice[pl.from]||pl.rec,other=choice==='back'?'fwd':'back';
+    const list=(choice==='back'?pl.back:pl.fwd).filter(m=>!seen.has(m.dir+m.key));
+    list.forEach(m=>seen.add(m.dir+m.key));
+    const shown=list.filter(m=>showZero||qtyNum(m)>0);
+    hiddenZero+=list.length-shown.length;
+    if(!shown.length){if(list.length)zeroOnlyGroups++;return;}
+    nGroups++;nRows+=shown.length;nPcs+=shown.reduce((s,m)=>s+qtyNum(m),0);
+    const opt=(n,label,s,on)=>`<span class="${on?'opt-on':'opt-off'}">${on?'▶ ':''}Option ${n}: ${label} · ${s[0]} part${s[0]!==1?'s':''} with stock (${s[1]} pc${s[1]!==1?'s':''})${s[2]>s[0]?` + ${s[2]-s[0]} at 0`:''}</span>`;
+    body+=`<tr class="mv-group"><td colspan="8">
+      <div class="mv-bound"><b>${esc(pl.from)} → ${esc(pl.nextBin)}</b>
+        <span class="mv-chk">${esc(pl.nextBin)} starts at <b>${esc(pl.firstNext)}</b></span>
+        <span class="mv-chk">${esc(pl.from)} ends at <b>${esc(pl.lastThis)}</b></span></div>
+      <div class="mv-opts">${opt(1,`move forward from ${esc(pl.from)}`,pl.sf,choice==='fwd')}${opt(2,`move back from ${esc(pl.nextBin)}`,pl.sb,choice==='back')}
+        ${pl.tie?'<span class="opt-tag">same either way</span>':(choice===pl.rec?'<span class="opt-tag">fewer moves</span>':'<span class="opt-tag warn">more moves</span>')}
+        <button class="opt-switch no-print" onclick="switchMoveOption('${esc(pl.from)}','${other}')">Use option ${other==='fwd'?1:2}</button></div>
+    </td></tr>`;
+    shown.forEach((m,i)=>{
+      const done=moveDone.has(m.dir+m.key),dk=esc(m.dir+m.key).replace(/'/g,'&#39;');
+      body+=`<tr class="${done?'mv-done':(i%2?'odd':'even')}">
+        <td class="mv-check" onclick="toggleMoveDone(this,'${dk}')">${done?'✓':'☐'}</td>
+        <td class="c b">${esc(m.from)}</td><td class="pn">${esc(m.part)}</td><td class="c b">${esc(m.qty)}</td>
+        <td class="c">${esc(m.status)}</td><td class="c">${esc(m.mns)}</td>
+        <td class="goto">${m.dir==='back'?'← ':'→ '}${esc(m.to)}</td><td class="where">${esc(m.where)}</td></tr>`;
+    });
+  });
+  btn.textContent=`🚚 Move List (${nRows})`;
+  const notes=[];
+  if(hiddenZero)notes.push(`${hiddenZero} part${hiddenZero!==1?'s':''} with 0 on hand not shown`);
+  if(zeroOnlyGroups)notes.push(`${zeroOnlyGroups} boundar${zeroOnlyGroups!==1?'ies':'y'} only need 0-qty parts re-binned`);
+  if(!nRows){
+    out.innerHTML=`<div style="padding:40px;text-align:center;color:#375623;font-size:15px;font-weight:700">✓ No parts${showZero?'':' with stock on hand'} need to move to another bin.${notes.length?`<div style="color:#888;font-size:12px;font-weight:400;margin-top:8px">${notes.join(' · ')}</div>`:''}</div>`;
+    return;
+  }
+  const r0=moveListArgs.runs[0][0],rN=moveListArgs.runs[moveListArgs.runs.length-1].slice(-1)[0];
+  out.innerHTML=`<div class="report-title">MOVE LIST · parts${showZero?'':' with stock'} that belong in another bin</div>
+    <div class="report-summary">${nRows} part${nRows!==1?'s':''} to move (${nPcs} pc${nPcs!==1?'s':''}) across ${nGroups} bin boundar${nGroups!==1?'ies':'y'}
+      ${notes.length?`&nbsp;|&nbsp; <span style="color:#888">${notes.join(' · ')}</span>`:''} &nbsp;|&nbsp; Bins ${esc(r0)} through ${esc(rN)}</div>
+    <table class="move-table">
+    <tr class="col-header"><td>✓</td><td>FROM BIN</td><td>PART NUMBER</td><td>QTY</td><td>STATUS</td><td>MOS NO SALE</td><td style="background:#9DC3E6">MOVE TO</td><td>WHERE IT GOES</td></tr>
+    ${body}</table>`;
+}
+function switchMoveOption(from,opt){moveChoice[from]=opt;renderMoveList();}
+function toggleMoveDone(cell,key){
+  const tr=cell.closest('tr'),done=!tr.classList.contains('mv-done');
+  if(done)moveDone.add(key);else moveDone.delete(key);
+  tr.classList.toggle('mv-done',done);cell.textContent=done?'✓':'☐';
+}
+
+function buildReturnsTab(allBins){
+  const out=document.getElementById('returnsOutput');
+  if(!returnsData||!Object.keys(returnsData).length){
+    out.innerHTML='<div style="padding:40px;text-align:center;color:#888;font-size:14px;">No material returns file loaded.</div>';
+    document.getElementById('returnsTabBtn').textContent='📋 Material Returns';
+    return;
+  }
+  // Only show bins that overlap with currently analyzed bins
+  const activeBins=new Set(allBins);
+  const matchingBins=Object.keys(returnsData).filter(b=>activeBins.has(b)).sort();
+  // Flatten all returns into one sorted list
+  const allReturns=[];
+  matchingBins.forEach(bin=>returnsData[bin].forEach(r=>allReturns.push({bin,...r})));
+  const total=allReturns.length;
+  document.getElementById('returnsTabBtn').textContent=`📋 Material Returns (${total})`;
+
+  if(!total){
+    out.innerHTML='<div style="padding:40px;text-align:center;color:#888;font-size:14px;">No returns found for the bins in the current report.</div>';
+    return;
+  }
+
+  let rhtml=`
+  <div style="background:#1F4E79;color:#fff;padding:14px 20px;font-size:14px;font-weight:700;text-align:center;">
+    MATERIAL RETURNS — ${total} part${total!==1?'s':''} across ${matchingBins.length} bin${matchingBins.length!==1?'s':''}
+  </div>
+  <table style="width:100%;border-collapse:collapse;font-size:12px;">
+    <tr style="background:#C6EFCE;">
+      <td style="padding:8px 14px;font-weight:700;color:#375623;border:1px solid #BFBFBF;width:14%">BIN NUMBER</td>
+      <td style="padding:8px 14px;font-weight:700;color:#375623;border:1px solid #BFBFBF;">PART NUMBER</td>
+      <td style="padding:8px 14px;font-weight:700;color:#375623;border:1px solid #BFBFBF;width:12%;text-align:center">RETURN QTY</td>
+    </tr>`;
+
+  allReturns.forEach((r,i)=>{
+    const bg=i%2===0?'#F2F9F2':'#ffffff';
+    rhtml+=`<tr style="background:${bg}">
+      <td style="padding:5px 14px;border:1px solid #e0e0e0;font-weight:700;color:#375623">${r.bin}</td>
+      <td style="padding:5px 14px;border:1px solid #e0e0e0;">${r.part}</td>
+      <td style="padding:5px 14px;border:1px solid #e0e0e0;text-align:center;font-weight:700">${r.qty}</td>
+    </tr>`;
+  });
+
+  rhtml+='</table>';
+  out.innerHTML=rhtml;
+}
+
+function toggleAudit(cell){
+  const checked=cell.textContent.trim()==='✓';
+  cell.textContent=checked?'☐':'✓';
+  cell.classList.toggle('checked',!checked);
+  const row=cell.closest('tr');
+  if(!checked){
+    // remember the row's original look so un-checking restores it exactly
+    row.dataset.prevCls=['ooo','boundary','even','odd'].filter(c=>row.classList.contains(c)).join(' ');
+    row.classList.remove('ooo','boundary','even','odd');row.classList.add('confirmed');
+  }else{
+    row.classList.remove('confirmed');
+    (row.dataset.prevCls||'even').split(' ').filter(Boolean).forEach(c=>row.classList.add(c));
+  }
+}
+
+function filterRows(type,btn){
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  document.querySelectorAll('tr.data-row').forEach(row=>{
+    const t=row.dataset.type;
+    if(type==='all')row.classList.remove('hidden-row');
+    else if(type==='issues')row.classList.toggle('hidden-row',t==='ok');
+    else if(type==='ooo')row.classList.toggle('hidden-row',t!=='ooo');
+    else if(type==='boundary')row.classList.toggle('hidden-row',t!=='boundary');
+  });
+}
+
+// ── Hide 0-qty Non-Stock toggle (display only) ──
+function isNS0(row){
+  return /^NON[\s_-]*STOCK/i.test(String(row.status).trim())&&(parseFloat(row.qty)||0)===0;
+}
+function toggleHideNS0(){
+  document.body.classList.toggle('hide-ns0');
+  updateNS0Button();
+}
+function updateNS0Button(){
+  const on=document.body.classList.contains('hide-ns0');
+  const n=document.querySelectorAll('tr.data-row[data-ns0="1"]').length;
+  const btn=document.getElementById('btnHideNS0');
+  btn.classList.toggle('active',on);
+  btn.textContent=on?`👁 Show 0-qty Non-Stock (${n} hidden)`:`🙈 Hide 0-qty Non-Stock (${n})`;
+}
+
+function exportCSV(){
+  if(!parsedData)return;
+  const rows=[['BIN','PART NUMBER','QTY','STATUS','MOS NO SALE','YTD','SORT #','IN BIN?','SHOULD BE IN','NOTE']];
+  const hideNS0=document.body.classList.contains('hide-ns0');
+  document.querySelectorAll('tr.data-row').forEach(tr=>{
+    if(hideNS0&&tr.dataset.ns0==='1')return;
+    const cells=tr.querySelectorAll('td');
+    if(cells.length>=7){
+      const audit=tr.querySelector('.audit-cell');
+      const shd=tr.querySelector('.should-cell');
+      const note=tr.querySelector('.note-cell');
+      rows.push([cells[0].textContent,cells[1].textContent,cells[2].textContent,cells[3].textContent,cells[4].textContent,cells[5].textContent,cells[6].textContent,
+        audit?audit.textContent.trim():'',shd?shd.textContent.trim():'',note?note.textContent.trim():'']);
+    }
+  });
+  const csv=rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='bin_report_analysis.csv';a.click();
+}
+
+// ═══════════════════ SECTION COMPARE ═══════════════════
+// Separate page: reuses the shared sort rules (cmp / parsePart) but never
+// touches the Bin Analyzer's data or functions.
+const cmpFiles={A:null,B:null};
+let cmpDest='B',cmpResult=null,cmpSel={},cmpDone=new Set(),cmpView='side',cmpBase='';
+function baseOf(part){return parsePart(part).base.toUpperCase();}
+
+// ── Shelf filter, per section (view only: placements always use the full destination) ──
+const cmpShelfOff={A:new Set(),B:new Set()};   // shelf letters turned off, per section
+const cmpShelfLines={A:[],B:[]};
+function shelfOf(bin){const m=String(bin).toUpperCase().match(/[A-Z]+$/);return m?m[0]:'';}
+function showShelf(bin,key){return !cmpShelfOff[key].has(shelfOf(bin));}
+function shownShelves(key){return cmpShelfLines[key].filter(l=>!cmpShelfOff[key].has(l));}
+function buildCmpShelfButtons(){
+  const{src,dest}=cmpResult;
+  const wrap=document.getElementById('cmpShelfBars');wrap.innerHTML='';
+  [[src,'moving from'],[dest,'moving to']].forEach(([sec,role])=>{
+    const k=sec.key;
+    const lines=[...new Set(sec.bins.map(shelfOf).filter(Boolean))].sort();
+    cmpShelfLines[k]=lines;
+    [...cmpShelfOff[k]].forEach(l=>{if(!lines.includes(l))cmpShelfOff[k].delete(l);});
+    const bar=document.createElement('div');bar.className='cmp-basebar';
+    bar.innerHTML=`<span class="lbl">🗄 Section ${k} shelves</span><span class="hint">(${role}, ${esc(sec.label)})</span>`;
+    const box=document.createElement('span');box.style.cssText='display:flex;flex-wrap:wrap;gap:6px;';
+    lines.forEach(line=>{
+      const btn=document.createElement('button');
+      btn.className='shelf-btn'+(cmpShelfOff[k].has(line)?'':' active');
+      btn.textContent='Shelf '+line;
+      btn.onclick=()=>{cmpShelfOff[k].has(line)?cmpShelfOff[k].delete(line):cmpShelfOff[k].add(line);btn.classList.toggle('active');renderCompare();};
+      box.appendChild(btn);
+    });
+    if(!lines.length)box.innerHTML='<span class="hint">No shelf letters in these bin numbers</span>';
+    bar.appendChild(box);
+    [['Select All',true],['Deselect All',false]].forEach(([t,on])=>{
+      const b=document.createElement('button');b.className='filter-btn';b.textContent=t;
+      b.onclick=()=>{lines.forEach(l=>on?cmpShelfOff[k].delete(l):cmpShelfOff[k].add(l));box.querySelectorAll('.shelf-btn').forEach(x=>x.classList.toggle('active',on));renderCompare();};
+      bar.appendChild(b);
+    });
+    wrap.appendChild(bar);
+  });
+}
+function showBase(r){return !cmpBase||baseOf(r.part)===cmpBase;}
+
+// Base numbers that exist in BOTH sections, in shelf order
+function buildBaseSelect(){
+  const{src,dest}=cmpResult,sc={},dc={};
+  src.rows.forEach(r=>{const b=baseOf(r.part);if(b)sc[b]=(sc[b]||0)+1;});
+  dest.rows.forEach(r=>{const b=baseOf(r.part);if(b)dc[b]=(dc[b]||0)+1;});
+  const shared=Object.keys(sc).filter(b=>dc[b]).sort((a,b)=>baseDigits(a)-baseDigits(b)||a.localeCompare(b));
+  cmpResult.shared=shared;
+  if(!shared.includes(cmpBase))cmpBase='';
+  document.getElementById('cmpBaseSel').innerHTML='<option value="">All base numbers</option>'+
+    shared.map(b=>`<option value="${esc(b)}">${esc(b)}  ·  ${sc[b]} in ${src.key}  ·  ${dc[b]} in ${dest.key}</option>`).join('');
+  document.getElementById('cmpBaseSel').value=cmpBase;
+  document.getElementById('cmpBaseHint').textContent=`${shared.length} base number${shared.length!==1?'s':''} found in both sections`;
+}
+function setBase(b){
+  cmpBase=b||'';
+  document.getElementById('cmpBaseSel').value=cmpBase;
+  if(cmpResult)renderCompare();
+}
+function stepBase(dir){
+  if(!cmpResult||!cmpResult.shared.length)return;
+  const list=cmpResult.shared,i=list.indexOf(cmpBase);
+  const n=i<0?(dir>0?0:list.length-1):(i+dir+list.length)%list.length;
+  setBase(list[n]);
+}
+
+function showPage(page,btn){
+  document.getElementById('page-analyzer').style.display=page==='analyzer'?'':'none';
+  document.getElementById('page-compare').style.display=page==='compare'?'':'none';
+  document.querySelectorAll('.page-nav button').forEach(b=>b.classList.toggle('active',b===btn));
+}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function binSort(a,b){return String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:'base'});}
+
+function readBinRows(buf){
+  const wb=XLSX.read(buf,{type:'array'});
+  const sName=wb.SheetNames.find(n=>n.toLowerCase().includes('bin'))||wb.SheetNames[0];
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[sName],{defval:''});
+  return rows.map(r=>({
+    bin:   String(r['BIN NUMBER']||r['Bin Number']||r['BIN']||'').trim(),
+    part:  normalizePart(String(r['PART NUMBER']||r['Part Number']||r['PART']||'')),
+    qty:   r['ON HAND QUANTITY']??r['On Hand Quantity']??r['QTY']??'',
+    status:String(r['STOCKING STATUS']||r['Stocking Status']||r['STATUS']||'').trim(),
+    mns:   fmtMNS(r['MONTHS NO SALE']??r['Months No Sale']??r['MONTHS NO SALES']??''),
+    ytd:   r['YTD SALE QTY']??r['YTD Sale Qty']??r['YTD']??'',
+  })).filter(r=>r.bin&&r.part);
+}
+
+['A','B'].forEach(k=>{
+  const zone=document.getElementById('cmpZone'+k),input=document.getElementById('cmpInput'+k);
+  zone.addEventListener('click',()=>input.click());
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag-over');});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));
+  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');if(e.dataTransfer.files[0])loadCmpFile(k,e.dataTransfer.files[0]);});
+  input.addEventListener('change',()=>{if(input.files[0])loadCmpFile(k,input.files[0]);input.value='';});
+  ['cmpFrom'+k,'cmpTo'+k].forEach(id=>document.getElementById(id).addEventListener('input',()=>updateCmpInfo(k)));
+});
+
+function loadCmpFile(k,file){
+  const info=document.getElementById('cmpInfo'+k);
+  info.textContent=`📄 Reading ${file.name}...`;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{cmpFiles[k]={name:file.name,rows:readBinRows(e.target.result)};updateCmpInfo(k);}
+    catch(err){info.textContent='❌ Error: '+err.message;info.classList.remove('loaded');}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function getCmpSection(k){
+  const f=cmpFiles[k];if(!f)return null;
+  const from=document.getElementById('cmpFrom'+k).value.trim().toUpperCase();
+  const to=document.getElementById('cmpTo'+k).value.trim().toUpperCase();
+  // "to 185" also includes 185A, 185B... (prefix match)
+  const rows=f.rows.map(r=>({...r})).filter(r=>(!from||binSort(r.bin,from)>=0)&&(!to||binSort(r.bin,to)<=0||r.bin.toUpperCase().startsWith(to)));
+  const bins=[...new Set(rows.map(r=>r.bin))].sort(binSort);
+  return{key:k,name:f.name,rows,bins,label:bins.length?`${bins[0]}–${bins[bins.length-1]}`:'no bins'};
+}
+
+function updateCmpInfo(k){
+  const s=getCmpSection(k),info=document.getElementById('cmpInfo'+k);
+  if(!s)return;
+  info.classList.toggle('loaded',s.rows.length>0);
+  info.innerHTML=s.rows.length
+    ?`✅ <b>${esc(s.name)}</b><br>${s.rows.length} parts · ${s.bins.length} bins · ${s.label}`
+    :`⚠ ${esc(s.name)}: no bins in that range`;
+  document.getElementById('destBtn'+k).textContent=`Section ${k}${s.rows.length?' ('+s.label+')':''}`;
+}
+
+function setDest(k){
+  cmpDest=k;
+  ['A','B'].forEach(x=>document.getElementById('destBtn'+x).classList.toggle('active',x===k));
+  if(cmpResult)runCompare();
+}
+
+// ── Bin run order ──
+// 'bin'   = by bin number first: 167A → 167B → 167C → 168A …
+// 'shelf' = along each shelf line: 167A → 168A → … → 185A, then 167B → 168B …
+const cmpOrderPick={A:'auto',B:'auto'};
+function binNumPart(b){return String(b).replace(/[A-Z]+$/i,'');}
+function orderBins(bins,mode){
+  return mode==='shelf'
+    ?[...bins].sort((a,b)=>shelfOf(a).localeCompare(shelfOf(b))||binSort(binNumPart(a),binNumPart(b)))
+    :[...bins].sort(binSort);
+}
+// Bins whose first part sorts before the previous bin's first part.
+// In shelf-line order, a drop at the start of a new shelf line is a new run, not an error.
+function orderBreaks(order,first,mode){
+  const out=[];let prev=null;
+  for(const b of order){
+    const f=first[b];if(!f)continue;
+    if(prev&&cmp(f,first[prev])<0&&!(mode==='shelf'&&shelfOf(b)!==shelfOf(prev)))out.push(`${b} (starts at ${f}, before ${prev})`);
+    prev=b;
+  }
+  return out;
+}
+function countDrops(order,first){let n=0,prev=null;for(const b of order){const f=first[b];if(!f)continue;if(prev&&cmp(f,first[prev])<0)n++;prev=b;}return n;}
+function prepSection(sec){
+  sec.sorted={};sec.first={};
+  sec.bins.forEach(b=>{
+    sec.sorted[b]=sec.rows.filter(r=>r.bin===b).sort((x,y)=>cmp(x.part,y.part));
+    sec.first[b]=sec.sorted[b][0]?.part;
+  });
+  const pick=cmpOrderPick[sec.key];
+  let mode=pick;
+  if(pick==='auto'){
+    // Auto: use whichever bin order keeps the part numbers climbing best
+    mode=countDrops(orderBins(sec.bins,'shelf'),sec.first)<countDrops(orderBins(sec.bins,'bin'),sec.first)?'shelf':'bin';
+  }
+  sec.orderMode=mode;
+  sec.bins=orderBins(sec.bins,mode);
+  sec.breaks=orderBreaks(sec.bins,sec.first,mode);
+  const idx={};sec.bins.forEach((b,i)=>idx[b]=i);
+  // Every part in the section, in part-number order (ties by run order)
+  sec.all=sec.rows.map(r=>({part:r.part,bin:r.bin})).sort((x,y)=>cmp(x.part,y.part)||idx[x.bin]-idx[y.bin]);
+}
+function orderLabel(sec){
+  const s=sec.bins.slice(0,3).join(' → ');
+  return `${sec.orderMode==='shelf'?'along shelf line':'by bin #'} (${s}${sec.bins.length>3?' …':''})${cmpOrderPick[sec.key]==='auto'?', auto':''}`;
+}
+function setOrderPick(k,v){cmpOrderPick[k]=v;if(cmpResult)runCompare(true);}
+
+// Place a part next to its closest neighbor: find the destination part that
+// sorts just before it (anywhere in the section) and go into that part's bin.
+// This works no matter how the bins are numbered or which way the run goes.
+function placePart(part,dest){
+  const all=dest.all;
+  if(!all.length)return null;
+  let lo=0,hi=all.length-1,q=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(cmp(all[m].part,part)<=0){q=m;lo=m+1;}else hi=m-1;}
+  const atStart=q<0;
+  const bin=atStart?all[0].bin:all[q].bin,list=dest.sorted[bin];
+  const dup=list.some(r=>r.part===part);
+  let after=null,before=null;
+  for(const r of list){if(cmp(r.part,part)<=0)after=r.part;else{before=r.part;break;}}
+  const succ=all[q+1]||null;
+  let note;
+  if(dup)note=`Same part already in ${bin}, so combine`;
+  else if(atStart)note=`Start of section, before ${before}`;
+  else if(!before)note=succ?`End of ${bin}, after ${after} (next part ${succ.part} is in ${succ.bin})`:`End of section, after ${after}`;
+  else note=`Between ${after} and ${before}`;
+  return{bin,after,before,dup,note};
+}
+
+function runCompare(keepSel){
+  const st=document.getElementById('cmpStatus');
+  const prevSrc=cmpResult?cmpResult.src.key:null;
+  const A=getCmpSection('A'),B=getCmpSection('B');
+  if(!A||!B||!A.rows.length||!B.rows.length){
+    st.textContent='⚠ Load a bin report for both Section A and Section B first.';st.classList.add('visible');return;
+  }
+  st.classList.remove('visible');
+  const dest=cmpDest==='A'?A:B,src=cmpDest==='A'?B:A;
+  prepSection(dest);prepSection(src);
+  const baseSet=new Set(dest.rows.map(r=>parsePart(r.part).base.toUpperCase()));
+  src.rows.forEach((r,i)=>{r.id=i;r.place=placePart(r.part,dest);r.sameBase=baseSet.has(parsePart(r.part).base.toUpperCase());});
+  const overlap=src.bins.filter(b=>dest.bins.includes(b));
+  const disorder=dest.breaks;
+  cmpResult={src,dest,overlap,disorder};
+  if(!(keepSel&&prevSrc===src.key)){
+    cmpSel={};src.rows.forEach(r=>cmpSel[r.id]=true);
+    cmpDone=new Set();
+  }
+  ['A','B'].forEach(k=>{const s=document.getElementById('cmpOrder'+k);if(s)s.value=cmpOrderPick[k];});
+  buildBaseSelect();
+  buildCmpShelfButtons();
+  renderCompare();
+  const area=document.getElementById('cmp-area');
+  area.style.display='block';
+  if(!keepSel)area.scrollIntoView({behavior:'smooth'});
+}
+
+function toggleMove(id,on){cmpSel[id]=on;renderCompare();}
+function toggleDone(id){cmpDone.has(id)?cmpDone.delete(id):cmpDone.add(id);renderCompare();}
+function selectMoves(mode){
+  if(!cmpResult)return;
+  cmpResult.src.rows.forEach(r=>cmpSel[r.id]=mode==='all'?true:mode==='none'?false:r.sameBase);
+  renderCompare();
+}
+function setCmpView(v){
+  cmpView=v;
+  document.getElementById('cmpViewSide').classList.toggle('active',v==='side');
+  document.getElementById('cmpViewList').classList.toggle('active',v==='list');
+  document.getElementById('cmpSideBySide').style.display=v==='side'?'':'none';
+  document.getElementById('cmpMoveList').style.display=v==='list'?'':'none';
+}
+
+function renderCompare(){
+  const{src,dest,overlap,disorder}=cmpResult;
+  const sel=src.rows.filter(r=>cmpSel[r.id]&&r.place);
+  const nBase=sel.filter(r=>r.sameBase).length,nDup=sel.filter(r=>r.place.dup).length;
+  document.getElementById('cmpSummary').innerHTML=
+    `Moving <b>${sel.length}</b> of ${src.rows.length} parts from <b>Section ${src.key} (${src.label})</b> → <b>Section ${dest.key} (${dest.label})</b>`+
+    ` &nbsp;·&nbsp; ${nBase} share a base number with Section ${dest.key} &nbsp;·&nbsp; ${nDup} already exist in Section ${dest.key}`+
+    ` &nbsp;·&nbsp; ${cmpDone.size} checked off`+
+    (overlap.length?`<br><span style="color:#C00000;font-weight:700">⚠ ${overlap.length} bin(s) are in both sections: ${overlap.join(', ')}. Check your bin ranges.</span>`:'')+
+    `<br>↪ Bin order: Section ${src.key} ${esc(orderLabel(src))} · Section ${dest.key} ${esc(orderLabel(dest))}`+
+    (disorder.length?`<br><span style="color:#C00000;font-weight:700">⚠ Section ${dest.key} has ${disorder.length} bin${disorder.length!==1?'s':''} starting lower than the bin before: ${esc(disorder.slice(0,3).join('; '))}${disorder.length>3?'; …':''}. Parts near those bins may land in the wrong spot. Check the bin order setting, or run Section ${dest.key} through the Bin Analyzer.</span>`:'')+
+    ((cmpShelfOff[src.key].size||cmpShelfOff[dest.key].size)?`<br><span class="flt">🗄 Section ${src.key}: shelf ${shownShelves(src.key).join(', ')||'(none)'} · Section ${dest.key}: shelf ${shownShelves(dest.key).join(', ')||'(none)'}. Move List shows parts going to Section ${dest.key}'s shown shelves.</span> `:'')+
+    (cmpBase?`<br><span class="flt">🔎 Showing base ${esc(cmpBase)} only: ${src.rows.filter(showBase).length} in Section ${src.key} (${sel.filter(showBase).length} selected to move) · ${dest.rows.filter(showBase).length} in Section ${dest.key}</span>`:'');
+
+  // ── Source column ──
+  let s=`<div class="cmp-col"><div class="cmp-col-title from">MOVING FROM: SECTION ${src.key} (${src.label})</div><table class="cmp-table">`;
+  src.bins.forEach(b=>{
+    if(!showShelf(b,src.key))return;
+    const rows=src.rows.filter(r=>r.bin===b&&showBase(r)).sort((x,y)=>cmp(x.part,y.part));
+    if(cmpBase&&!rows.length)return;
+    const nSel=rows.filter(r=>cmpSel[r.id]).length;
+    s+=`<tr class="bin-header"><td colspan="8">BIN ${esc(b)} · ${rows.length} part(s)${nSel!==rows.length?` · ${nSel} selected`:''}</td></tr>
+      <tr class="col-header"><td>MOVE</td><td>PART NUMBER</td><td>QTY</td><td>STATUS</td><td>MOS NO SALE</td><td>YTD</td><td style="background:#DDEBF7">GOES TO</td><td>WHERE</td></tr>`;
+    rows.forEach((r,i)=>{
+      const on=cmpSel[r.id],p=r.place;
+      s+=`<tr class="cmp-row ${i%2?'odd':'even'} ${on?'':'cmp-off'} ${on&&p&&p.dup?'cmp-dup':''}">
+        <td class="mv-sel"><input type="checkbox" ${on?'checked':''} onchange="toggleMove(${r.id},this.checked)"></td>
+        <td class="pn">${r.sameBase?'<span class="base-dot" title="Base number also in destination">●</span>':''}${esc(r.part)}</td>
+        <td class="c">${esc(r.qty)}</td><td class="c">${esc(r.status)}</td><td class="c">${esc(r.mns)}</td><td class="c">${esc(r.ytd)}</td>
+        <td class="goto">${on&&p?esc(p.bin):''}</td><td class="where">${on&&p?esc(p.note):(p?'':'No parts in destination')}</td></tr>`;
+    });
+  });
+  s+='</table></div>';
+
+  // ── Destination column: existing parts + incoming parts slotted in ──
+  let d=`<div class="cmp-col"><div class="cmp-col-title to">MOVING TO: SECTION ${dest.key} (${dest.label})</div><table class="cmp-table">`;
+  dest.bins.forEach(b=>{
+    if(!showShelf(b,dest.key))return;
+    const existing=dest.sorted[b].filter(showBase).map(r=>({...r,incoming:false}));
+    const inc=sel.filter(r=>r.place.bin===b&&showBase(r)).map(r=>({...r,incoming:true}));
+    const incParts=new Set(inc.map(r=>r.part));
+    const merged=[...existing,...inc].sort((x,y)=>cmp(x.part,y.part)||(x.incoming-y.incoming));
+    if(cmpBase&&!merged.length)return;
+    d+=`<tr class="bin-header"><td colspan="6">BIN ${esc(b)} · ${existing.length} existing${inc.length?`<span class="inc-badge">+${inc.length} incoming</span>`:''}</td></tr>
+      <tr class="col-header"><td>PART NUMBER</td><td>QTY</td><td>STATUS</td><td>MOS NO SALE</td><td>YTD</td><td>NOTE</td></tr>`;
+    if(!merged.length)d+=`<tr class="cmp-row odd"><td colspan="6" style="color:#888;text-align:center">Empty bin</td></tr>`;
+    merged.forEach((r,i)=>{
+      let cls=i%2?'odd':'even',note='';
+      if(r.incoming){cls=r.place.dup?'cmp-dup':'cmp-in';note=`⬅ from ${esc(r.bin)}${r.place.dup?' (combine)':''}`;}
+      else if(incParts.has(r.part)){cls='cmp-dup';note='Incoming duplicate';}
+      d+=`<tr class="cmp-row ${cls}"><td class="pn">${esc(r.part)}</td><td class="c">${esc(r.qty)}</td><td class="c">${esc(r.status)}</td>
+        <td class="c">${esc(r.mns)}</td><td class="c">${esc(r.ytd)}</td><td class="where">${note}</td></tr>`;
+    });
+  });
+  d+='</table></div>';
+  document.getElementById('cmpSideBySide').innerHTML=s+d;
+
+  // ── Move list: grouped by destination bin, in shelf order ──
+  let m=`<div class="report-title">MOVE LIST · Section ${src.key} (${src.label}) → Section ${dest.key} (${dest.label}) · ${sel.length} part${sel.length!==1?'s':''}</div><table class="cmp-table">`;
+  dest.bins.forEach(b=>{
+    if(!showShelf(b,dest.key))return;
+    const rows=sel.filter(r=>r.place.bin===b&&showBase(r)).sort((x,y)=>cmp(x.part,y.part));
+    if(!rows.length)return;
+    m+=`<tr class="bin-header"><td colspan="8">→ BIN ${esc(b)} · ${rows.length} part${rows.length!==1?'s':''} to place</td></tr>
+      <tr class="col-header"><td>✓</td><td>TO BIN</td><td>PART NUMBER</td><td>QTY</td><td>FROM BIN</td><td>STATUS</td><td>MOS NO SALE</td><td>WHERE IT GOES</td></tr>`;
+    rows.forEach((r,i)=>{
+      const done=cmpDone.has(r.id);
+      m+=`<tr class="cmp-row ${done?'mv-done':(r.place.dup?'cmp-dup':(i%2?'odd':'even'))}">
+        <td class="mv-check" onclick="toggleDone(${r.id})">${done?'✓':'☐'}</td>
+        <td class="goto">${esc(b)}</td><td class="pn">${esc(r.part)}</td><td class="c">${esc(r.qty)}</td>
+        <td class="c">${esc(r.bin)}</td><td class="c">${esc(r.status)}</td><td class="c">${esc(r.mns)}</td><td class="where">${esc(r.place.note)}</td></tr>`;
+    });
+  });
+  if(!sel.filter(r=>showBase(r)&&showShelf(r.place.bin,dest.key)).length)m+=`<tr><td style="padding:30px;text-align:center;color:#888">No parts selected to move${cmpBase?' for base '+esc(cmpBase):''}.</td></tr>`;
+  m+='</table>';
+  document.getElementById('cmpMoveList').innerHTML=m;
+}
+
+function exportMoveCSV(){
+  if(!cmpResult)return;
+  const{src,dest}=cmpResult;
+  const out=[['TO BIN','PART NUMBER','QTY','FROM BIN','STATUS','MOS NO SALE','YTD','WHERE IT GOES','MOVED']];
+  dest.bins.forEach(b=>{
+    if(!showShelf(b,dest.key))return;
+    src.rows.filter(r=>cmpSel[r.id]&&r.place&&r.place.bin===b&&showBase(r)).sort((x,y)=>cmp(x.part,y.part))
+      .forEach(r=>out.push([b,r.part,r.qty,r.bin,r.status,r.mns,r.ytd,r.place.note,cmpDone.has(r.id)?'YES':'']));
+  });
+  const csv=out.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=`move_list_${src.label}_to_${dest.label}.csv`.replace(/[^\w.-]+/g,'_');a.click();
+}
+</script>
+</body>
+</html>
+Add Bin Report Analyzer
